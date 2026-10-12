@@ -5,6 +5,8 @@
  * either version 3 of the License, or (at your option) any later version.
  * 
  * Modified 2026 in pstfileformat-ng: fork: initialize new Unicode stores.
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -23,6 +25,7 @@ namespace PSTFileFormat
         {
             //Ansi = 14,
             //Ansi = 15,
+            Unicode4K = 36, // read-only, modern OST
             Unicode = 23, // Unicode PST file
         }
 
@@ -87,7 +90,9 @@ namespace PSTFileFormat
             rgbFM[0] = 0xFF;
         }
 
-        public PSTHeader(byte[] buffer)
+        public PSTHeader(byte[] buffer) : this(buffer, true) { }
+
+        internal PSTHeader(byte[] buffer, bool validateChecksums)
         {
             dwMagic = ByteReader.ReadAnsiString(buffer, 0, 4);
             CRCPartial = LittleEndianConverter.ToUInt32(buffer, 4);
@@ -127,12 +132,12 @@ namespace PSTFileFormat
             Array.Copy(buffer, 532, rgbReserved3, 0, 32);
 
             uint partial = PSTCRCCalculation.ComputeCRC(buffer, 8, 471);
-            if (partial != CRCPartial)
+            if (validateChecksums && partial != CRCPartial)
             {
                 throw new InvalidChecksumException();
             }
             uint full = PSTCRCCalculation.ComputeCRC(buffer, 8, 516);
-            if (full != dwCRCFull)
+            if (validateChecksums && full != dwCRCFull)
             {
                 throw new InvalidChecksumException();
             }
@@ -264,22 +269,22 @@ namespace PSTFileFormat
         public static PSTHeader ReadFromStream(Stream stream, WriterCompatibilityMode writerCompatibilityMode)
         { 
             byte[] buffer = new byte[HeaderLength];
-            stream.Read(buffer, 0, HeaderLength);
+            stream.ReadExactly(buffer);
 
             string dwMagic = ByteReader.ReadAnsiString(buffer, 0, 4);
             string wMagicClient = ByteReader.ReadAnsiString(buffer, 8, 2);
             ushort wVer = LittleEndianConverter.ToUInt16(buffer, 10);
             ushort wVerClient = LittleEndianConverter.ToUInt16(buffer, 12);
 
-            if (dwMagic == "!BDN" && wVer == (int)PSTVersion.Unicode &&
-                ((wMagicClient == "SO" && wVerClient == (int)ClientVersion.OfflineFolders) ||
+            if (dwMagic == "!BDN" && (wVer == 23 || wVer == 36) &&
+                ((wMagicClient == "SO" && (wVerClient == 12 || wVerClient == 19)) ||
                  (wMagicClient == "SM" && wVerClient == (int)ClientVersion.PersonalFolders)))
             {
                 return new PSTHeader(buffer);
             }
             else
             {
-                return null;
+                throw new NotSupportedException($"Unsupported PST/OST header: magic={dwMagic}, client={wMagicClient}, version={wVer}, clientVersion={wVerClient}. Supported: Unicode 23 and 36 (4K, read-only).");
             }
         }
     }

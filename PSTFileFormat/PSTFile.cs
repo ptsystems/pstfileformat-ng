@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  * 
  * Modified 2026 in pstfileformat-ng (changes marked "fork:", see FORK-CHANGES.md).
@@ -16,7 +18,7 @@ using Utilities;
 
 namespace PSTFileFormat
 {
-    public partial class PSTFile
+    public partial class PSTFile : IDisposable
     {
         private PSTHeader m_header;
         private BlockBTree m_blockBTree;
@@ -45,9 +47,23 @@ namespace PSTFileFormat
         public PSTFile(string path, FileAccess fileAccess, WriterCompatibilityMode writerCompatibilityMode)
         {
             m_stream = new FileStream(path, FileMode.Open, fileAccess);
-            m_header = PSTHeader.ReadFromStream(m_stream, writerCompatibilityMode);
+            try
+            {
+                m_header = PSTHeader.ReadFromStream(m_stream, writerCompatibilityMode);
+                if (fileAccess != FileAccess.Read && (IsOST || IsUnicode4K))
+                    throw new NotSupportedException("OST and 4K stores must be opened with FileAccess.Read.");
+                if ((byte)m_header.bCryptMethod > 2)
+                    throw new NotSupportedException("Unsupported PST/OST encryption method.");
+            }
+            catch { m_stream.Dispose(); throw; }
             m_writerCompatibilityMode = writerCompatibilityMode;
         }
+
+        public bool IsOST => m_header.wMagicClient == "SO";
+        public bool IsUnicode4K => m_header.wVer == 36;
+        public int PageSize => IsUnicode4K ? 4096 : 512;
+        public int MaximumDataBlockLength => IsUnicode4K ? 65512 : 8176;
+        public void Dispose() { CloseFile(); GC.SuppressFinalize(this); }
 
         public void CloseFile()
         {
@@ -64,11 +80,13 @@ namespace PSTFileFormat
 
         public BlockBTreeEntry FindBlockEntryByBlockID(ulong blockID)
         {
+            if (recoveryBlocks != null) { recoveryBlocks.TryGetValue(blockID & ~1UL, out var entry); return entry; }
             return this.BlockBTree.FindBlockEntryByBlockID(blockID);
         }
 
         public NodeBTreeEntry FindNodeEntryByNodeID(uint nodeID)
         {
+            if (recoveryNodes != null) { recoveryNodes.TryGetValue(nodeID, out var entry); return entry; }
             return this.NodeBTree.FindNodeEntryByNodeID(nodeID);
         }
 
@@ -95,7 +113,7 @@ namespace PSTFileFormat
             BlockBTreeEntry entry = FindBlockEntryByBlockID(blockID);
             if (entry != null)
             {
-                return Block.ReadFromStream(m_stream, entry.BREF, entry.cb, Header.bCryptMethod);
+                return Block.ReadFromStream(m_stream, entry.BREF, entry.cb, Header.bCryptMethod, IsUnicode4K);
             }
             else
             {
@@ -105,6 +123,8 @@ namespace PSTFileFormat
 
         public void BeginSavingChanges()
         {
+            if (!m_stream.CanWrite || IsOST || IsUnicode4K)
+                throw new InvalidOperationException("This store is read-only.");
             if (!Header.root.IsAllocationMapValid)
             {
                 throw new InvalidAllocationMapException();
@@ -259,8 +279,15 @@ namespace PSTFileFormat
         {
             get
             {
+                // Resolve the store entry ID before falling back to historical NIDs.
+                byte[] entryId = GetNode(0x21)?.PC?.GetBytesProperty((PropertyID)0x35E0);
+                if (entryId != null && entryId.Length == 24)
+                {
+                    var mapped = GetFolder(BitConverter.ToUInt32(entryId, 20));
+                    if (mapped != null) return mapped;
+                }
                 NodeID topFolderNodeID;
-                if (m_header.wVerClient == (int)PSTHeader.ClientVersion.PersonalFolders)
+                if (!IsOST)
                 {
                     topFolderNodeID = new NodeID((uint)InternalNodeName.NID_TOP_OF_PERSONAL_FOLDERS);
                 }
@@ -295,7 +322,7 @@ namespace PSTFileFormat
             {
                 if (m_blockBTree == null)
                 {
-                    BTreePage blockBTreeRootPage = BTreePage.ReadFromStream(m_stream, m_header.root.BREFBBT);
+                    BTreePage blockBTreeRootPage = BTreePage.ReadFromStream(m_stream, m_header.root.BREFBBT, PageSize);
                     m_blockBTree = new BlockBTree(this, blockBTreeRootPage);
                 }
                 return m_blockBTree;
@@ -308,7 +335,7 @@ namespace PSTFileFormat
             {
                 if (m_nodeBTree == null)
                 {
-                    BTreePage nodeBTreeRootPage = BTreePage.ReadFromStream(m_stream, m_header.root.BREFNBT);
+                    BTreePage nodeBTreeRootPage = BTreePage.ReadFromStream(m_stream, m_header.root.BREFNBT, PageSize);
                     m_nodeBTree = new NodeBTree(this, nodeBTreeRootPage);
                 }
                 return m_nodeBTree;

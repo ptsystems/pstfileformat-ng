@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -65,7 +67,7 @@ namespace PSTFileFormat
 
         public static PageTrailer ReadFromPage(byte[] buffer)
         {
-            return new PageTrailer(buffer, OffsetFromPageStart);
+            return new PageTrailer(buffer, buffer.Length == 4096 ? 4072 : OffsetFromPageStart);
         }
     }
 }

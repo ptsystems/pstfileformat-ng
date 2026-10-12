@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  * 
  * Modified 2026 in pstfileformat-ng (changes marked "fork:", see FORK-CHANGES.md).
@@ -33,13 +35,13 @@ namespace PSTFileFormat
             m_tcInfo = new TableContextInfo(m_heap.GetHeapItem(m_heap.HeapHeader.hidUserRoot));
 
             BTreeOnHeap<TableContextRowID> bTreeOnHeap = new BTreeOnHeap<TableContextRowID>(m_heap, m_tcInfo.hidRowIndex);
-            if (bTreeOnHeap.BTreeHeader.hidRoot.hidIndex > 0) // hidRoot is set to zero if the BTH is empty.
+            if (!bTreeOnHeap.BTreeHeader.hidRoot.IsEmpty) // hidRoot is set to zero if the BTH is empty.
             {
                 m_rowIndex = bTreeOnHeap.GetAll();
                 m_rowIndex.Sort(TableContextRowID.CompareByRowIndex);
             }
 
-            m_rowsPerBlock = (int)Math.Floor((double)DataBlock.MaximumDataLength / RowLength);
+            m_rowsPerBlock = (int)Math.Floor((double)Heap.DataTree.File.MaximumDataBlockLength / RowLength);
         }
 
         public void SaveChanges(NodeID pstNodeID)
@@ -219,7 +221,7 @@ namespace PSTFileFormat
 
             // update the group ending offset
             m_tcInfo.UpdateDataLayout();
-            m_rowsPerBlock = (int)Math.Floor((double)DataBlock.MaximumDataLength / RowLength);
+            m_rowsPerBlock = (int)Math.Floor((double)Heap.DataTree.File.MaximumDataBlockLength / RowLength);
             
             // Update the rows data
             if (!m_tcInfo.hnidRows.IsEmpty)
@@ -1034,7 +1036,7 @@ namespace PSTFileFormat
         {
             List<string> result = new List<string>();
             BTreeOnHeap<TableContextRowID> bTreeOnHeap = new BTreeOnHeap<TableContextRowID>(m_heap, m_tcInfo.hidRowIndex);
-            if (bTreeOnHeap.BTreeHeader.hidRoot.hidIndex > 0) // hidRoot is set to zero if the BTH is empty.
+            if (!bTreeOnHeap.BTreeHeader.hidRoot.IsEmpty) // hidRoot is set to zero if the BTH is empty.
             {
                 result.Add("Index levels: " + bTreeOnHeap.BTreeHeader.bIdxLevels);
             }

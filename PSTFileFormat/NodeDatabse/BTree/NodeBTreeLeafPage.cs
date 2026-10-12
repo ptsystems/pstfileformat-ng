@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -27,7 +29,7 @@ namespace PSTFileFormat
         {
         }
 
-        public override void PopulateEntries(byte[] buffer, byte numberOfEntries)
+        public override void PopulateEntries(byte[] buffer, int numberOfEntries)
         {
             int offset = 0;
             for (int index = 0; index < numberOfEntries; index++)

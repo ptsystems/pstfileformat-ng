@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -77,15 +79,17 @@ namespace PSTFileFormat
 
         public byte[] GetHeapItem(HeapID hid)
         {
-            HeapOnNodeBlockData blockData = GetBlockData(hid.hidBlockIndex);
+            int blockIndex = DataTree.File.IsUnicode4K ? (int)(hid.Value >> 19) : hid.hidBlockIndex;
+            int itemIndex = DataTree.File.IsUnicode4K ? (int)((hid.Value >> 5) & 0x3FFF) : hid.hidIndex;
+            HeapOnNodeBlockData blockData = GetBlockData(blockIndex);
             // hidIndex is one-based
-            if (hid.hidIndex == 0)
+            if (itemIndex == 0)
             {
                 throw new ArgumentOutOfRangeException("hidIndex", "PST is corrupted, hidIndex cannot be 0");
             }
-            else if (hid.hidIndex - 1 < blockData.HeapItems.Count)
+            else if (itemIndex - 1 < blockData.HeapItems.Count)
             {
-                return blockData.HeapItems[hid.hidIndex - 1];
+                return blockData.HeapItems[itemIndex - 1];
             }
             else
             {

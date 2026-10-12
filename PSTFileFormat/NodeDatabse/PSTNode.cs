@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -72,7 +74,7 @@ namespace PSTFileFormat
         { 
             get
             {
-                NodeBTreeEntry entry = File.NodeBTree.FindNodeEntryByNodeID(m_nodeID.Value);
+                NodeBTreeEntry entry = File.FindNodeEntryByNodeID(m_nodeID.Value);
                 if (entry != null)
                 {
                     return entry.nidParent;
@@ -92,14 +94,14 @@ namespace PSTFileFormat
                 DataTree dataTree = null;
                 if (entry.bidData.Value != 0)
                 {
-                    Block rootDataBlock = file.FindBlockByBlockID(entry.bidData);
+                    Block rootDataBlock = file.FindBlockByBlockID(entry.bidData) ?? throw new System.IO.InvalidDataException("Missing node data block.");
                     dataTree = new DataTree(file, rootDataBlock);
                 }
 
                 SubnodeBTree subnodeBTree = null;
                 if (entry.bidSub.Value != 0)
                 {
-                    Block rootSubnodeBlock = file.FindBlockByBlockID(entry.bidSub);
+                    Block rootSubnodeBlock = file.FindBlockByBlockID(entry.bidSub) ?? throw new System.IO.InvalidDataException("Missing node subnode block.");
                     subnodeBTree = new SubnodeBTree(file, rootSubnodeBlock);
                 }
                 return new PSTNode(file, nodeID, dataTree, subnodeBTree);

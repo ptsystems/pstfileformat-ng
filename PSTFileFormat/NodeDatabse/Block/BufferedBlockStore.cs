@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -49,7 +51,7 @@ namespace PSTFileFormat
             }
             else
             {
-                Block block = m_file.FindBlockByBlockID(blockID);
+                Block block = m_file.FindBlockByBlockID(blockID) ?? throw new System.IO.InvalidDataException("Missing referenced block.");
                 m_blockBuffer.Add(blockID, block);
                 return block.Clone();
             }

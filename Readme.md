@@ -16,6 +16,11 @@ finally { pst.CloseFile(); }
 Existing files are never overwritten. Creation currently supports Unicode wVer 23.
 See [creation and SCANPST validation](docs/creation-and-scanpst.md) for evidence and limits.
 
+Read Unicode OST files (including experimental version 36 / 4K support) with
+`new PSTFile(path, FileAccess.Read)`. Use `PSTFile.OpenForRecovery(path)` for a read-only
+recovery view and diagnostics; the companion exporter rebuilds recoverable content into a new PST.
+See [OST reading and recovery](docs/ost-and-recovery.md) for APIs, tests and compatibility limits.
+
 Usage Examples:
 ===============
 List all folders in a PST file:

@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -29,7 +31,7 @@ namespace PSTFileFormat
             else
             {
                 // indicates that the item is stored in the subnode block, and the NID is the local NID under the subnode
-                Subnode subnode = subnodeBTree.GetSubnode(heapOrNodeID.NodeID);
+                Subnode subnode = subnodeBTree?.GetSubnode(heapOrNodeID.NodeID);
                 if (subnode != null)
                 {
                     if (subnode.DataTree == null)
@@ -117,7 +119,7 @@ namespace PSTFileFormat
             }
             else // old data is stored in a subnode
             {
-                Subnode subnode = subnodeBTree.GetSubnode(heapOrNodeID.NodeID);
+                Subnode subnode = subnodeBTree?.GetSubnode(heapOrNodeID.NodeID);
                 if (subnode.DataTree != null)
                 {
                     subnode.DataTree.Delete();

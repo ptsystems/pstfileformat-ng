@@ -18,10 +18,13 @@ The fork as a whole remains under LGPL-3.0-or-later.
 | 6 | Allocation | `NodeDatabse/AllocationHelper.cs`, `PSTFile.cs` | in-memory index of the largest free run per AMap page | upstream re-reads every AMap page from the start of the file on every allocation (quadratic). Measured: 1,000 messages x 440 KB took 5:49 min with per-100 time growing from 4.7 s to 70 s; with the index 6 s, flat at ~100 MB/s |
 | 7 | Creation | `PSTFile.Create.cs`, `PSTHeader.cs`, `TableContext.cs` | Create new Unicode PSTs from structures, with required store/folder/table objects and observed Outlook 16 compatibility structures | remove the external template requirement |
 | 8 | Search | `SearchDomainObject.cs` | treat an absent optional SDO as empty | permit writes to minimal stores and stores processed by SCANPST |
+| 9 | Reading | Header, BTree/Page/Block, DataTree, HeapOnNode, TableContext | Read-only Unicode OST 23/36, 4K pages, compressed blocks, 14-bit heap IDs, actual XXBLOCK fanout; explicit unsupported-format errors and IDisposable | modern OST access |
+| 10 | Recovery | `PSTFile.Recovery.cs`, reader bounds/checks | Read-only diagnostics, independent branch traversal, optional CRC-valid detached leaf discovery, ambiguity reporting and cancellation | recover readable content without modifying the source |
+| 11 | Properties | `PropertyContext.cs`, `BTreeOnHeap.cs` | Enumerate indexed PC leaves; guard repeated heap references and invalid dimensions | preserve properties of larger messages and reject malformed structures |
 
 Validation and research notes: [docs/creation-and-scanpst.md](docs/creation-and-scanpst.md).
 
 Known upstream limitations that are **not** fixed yet:
 
-- No 4K-page PST (wVer 36/37, Outlook 2013+ "large" format) support.
+- No ANSI, WIP (wVer 37), 4K writing, or OST writing. Version 36 reading is experimental; see [OST/recovery scope](docs/ost-and-recovery.md).
 - Search indexing is not implemented. Windows Search service inspection exists as a helper; automatic detection is disabled in the current constructor.

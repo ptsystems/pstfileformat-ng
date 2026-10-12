@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -43,7 +45,7 @@ namespace PSTFileFormat
             }
             else
             {
-                BTreePage page = BTreePage.ReadFromStream(m_file.BaseStream, blockRef);
+                BTreePage page = BTreePage.ReadFromStream(m_file.BaseStream, blockRef, m_file.PageSize);
                 m_pageBuffer.Add(blockRef.bid.Value, page);
                 return page;
             }

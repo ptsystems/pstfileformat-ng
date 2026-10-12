@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -61,6 +63,18 @@ namespace PSTFileFormat
 
         public DataBlock GetDataBlock(int dataBlockIndex)
         {
+            if (dataBlockIndex < 0) throw new ArgumentOutOfRangeException(nameof(dataBlockIndex));
+            if (m_rootBlock is XXBlock xx)
+            {
+                foreach (var id in xx.rgbid)
+                {
+                    var child = GetBlock(id) as XBlock ?? throw new InvalidDataException("XXBLOCK child is not an XBLOCK.");
+                    if (dataBlockIndex < child.rgbid.Count)
+                        return GetBlock(child.rgbid[dataBlockIndex]) as DataBlock ?? throw new InvalidDataException("XBLOCK child is not data.");
+                    dataBlockIndex -= child.rgbid.Count;
+                }
+                throw new ArgumentOutOfRangeException(nameof(dataBlockIndex));
+            }
             if (m_rootBlock == null)
             {
                 throw new Exception("Data tree root block is null");
@@ -421,7 +435,10 @@ namespace PSTFileFormat
         /// </summary>
         public byte[] GetData()
         {
-            byte[] result = new byte[TotalDataLength];
+            int length = TotalDataLength;
+            if (length < 0 || length > (long)DataBlockCount * File.MaximumDataBlockLength)
+                throw new InvalidDataException("Invalid data tree length.");
+            byte[] result = new byte[length];
             int bytesCopied = 0;
             for (int blockIndex = 0; blockIndex < DataBlockCount; blockIndex++)
             {
@@ -429,6 +446,7 @@ namespace PSTFileFormat
                 Array.Copy(blockData, 0, result, bytesCopied, blockData.Length);
                 bytesCopied += blockData.Length;
             }
+            if (bytesCopied != result.Length) throw new InvalidDataException("Data tree length differs from its blocks.");
             return result;
         }
 
@@ -530,10 +548,10 @@ namespace PSTFileFormat
                 else // XXBlock
                 {
                     XXBlock rootBlock = (XXBlock)m_rootBlock;
-                    BlockID lastXBlockID = rootBlock.rgbid[rootBlock.NumberOfXBlocks - 1];
-                    XBlock lastXBlock = (XBlock)GetBlock(lastXBlockID);
-
-                    return (rootBlock.NumberOfXBlocks - 1) * XBlock.MaximumNumberOfDataBlocks + lastXBlock.NumberOfDataBlocks;
+                    int count = 0;
+                    foreach (var id in rootBlock.rgbid)
+                        count = checked(count + ((XBlock)GetBlock(id)).NumberOfDataBlocks);
+                    return count;
                 }
             }
         }

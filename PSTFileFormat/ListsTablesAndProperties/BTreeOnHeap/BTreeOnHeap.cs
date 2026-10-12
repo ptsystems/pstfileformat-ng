@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -212,6 +214,10 @@ namespace PSTFileFormat
         public List<T> GetAll()
         {
             List<T> result = new List<T>();
+            if (BTreeHeader.hidRoot.IsEmpty) return result;
+            if (BTreeHeader.cbKey == 0 || BTreeHeader.cbEnt == 0 || BTreeHeader.bIdxLevels > 32)
+                throw new System.IO.InvalidDataException("Invalid BTH dimensions or depth.");
+            var visited = new HashSet<uint> { BTreeHeader.hidRoot.Value };
 
             List<byte[]> leaves = new List<byte[]>();
 
@@ -228,6 +234,7 @@ namespace PSTFileFormat
                     while (offset < parentBytes.Length)
                     {
                         HeapID hid = new HeapID(parentBytes, offset + BTreeHeader.cbKey);
+                        if (!visited.Add(hid.Value)) throw new System.IO.InvalidDataException("Repeated/cyclic BTH item.");
                         byte[] bytes = GetHeapItem(hid);
                         if (level == 1)
                         {

@@ -4,6 +4,8 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -469,23 +471,8 @@ namespace PSTFileFormat
         }
         #endregion
 
-        public List<PropertyContextRecord> GetAllProperties()
-        {
-            List<PropertyContextRecord> result = new List<PropertyContextRecord>();
-            if (BTreeHeader.bIdxLevels == 0)
-            {
-                byte[] leafBytes = GetHeapItem(BTreeHeader.hidRoot);
-                int offset = 0;
-
-                while (offset < leafBytes.Length)
-                {
-                    PropertyContextRecord record = new PropertyContextRecord(leafBytes, offset);
-                    result.Add(record);
-                    offset += record.RecordLength;
-                }
-            }
-            return result;
-        }
+        // fork: include indexed PC leaves, not only single-leaf property contexts.
+        public List<PropertyContextRecord> GetAllProperties() => GetAll();
 
         public int GetTotalLengthOfAllProperties()
         {
