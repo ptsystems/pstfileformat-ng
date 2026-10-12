@@ -5,6 +5,8 @@
  * either version 3 of the License, or (at your option) any later version.
  * 
  * Maintainer: Tal Aloni <tal@kmrom.com>
+ * 
+ * Modified 2026 in pstfileformat-ng (changes marked "fork:", see FORK-CHANGES.md).
  */
 using System;
 using System.Collections.Generic;
@@ -46,8 +48,16 @@ namespace PSTFileFormat
             AllocationMapPage targetPage = null;
             int targetPageIndex = 0;
 
+            // fork: in-memory index (largest free run per AMap page, -1 = unknown). Without it every
+            // allocation re-reads all AMap pages from the start of the file - quadratic for large files.
+            List<int> maxFree = file.AMapMaxFree;
+            List<bool> alignedFail = file.AMapAlignedFail;
+            while (maxFree.Count < numberOfPages) { maxFree.Add(-1); alignedFail.Add(false); }
+
             for(int index = 0; index < numberOfPages; index++)
             {
+                if (maxFree[index] >= 0 && maxFree[index] < allocationLength) continue;
+                if (pageAligned && alignedFail[index]) continue;
                 AllocationMapPage page = AllocationMapPage.ReadAllocationMapPage(file, index);
                 int startOffset = page.FindContiguousSpace(allocationLength, pageAligned);
                 if (startOffset > 0) // 0 is allocated to the AMAP itself and is not a valid value
@@ -56,6 +66,8 @@ namespace PSTFileFormat
                     targetPageIndex = index;
                     break;
                 }
+                maxFree[index] = page.GetMaxContiguousSpace();
+                if (pageAligned) alignedFail[index] = true;
             }
 
             if (targetPage == null)
@@ -68,6 +80,8 @@ namespace PSTFileFormat
             int targetPageStartOffset = targetPage.FindContiguousSpace(allocationLength, pageAligned);
             targetPage.AllocateSpace(targetPageStartOffset, allocationLength);
             targetPage.WriteAllocationMapPage(file, targetPageIndex);
+            while (maxFree.Count <= targetPageIndex) { maxFree.Add(-1); alignedFail.Add(false); }
+            maxFree[targetPageIndex] = targetPage.GetMaxContiguousSpace();   // fork
 
             UpdateFMap(file, targetPage, targetPageIndex);
 
@@ -200,6 +214,11 @@ namespace PSTFileFormat
             page.FreeAllocatedSpace(pageStartOffset, allocationLength);
 
             page.WriteAllocationMapPage(file, pageIndex);
+            if (pageIndex < file.AMapMaxFree.Count)   // fork: invalidate index entry
+            {
+                file.AMapMaxFree[pageIndex] = -1;
+                file.AMapAlignedFail[pageIndex] = false;
+            }
             UpdateFMap(file, page, pageIndex);
 
             file.Header.root.cbAMapFree += (uint)allocationLength;

@@ -5,6 +5,8 @@
  * either version 3 of the License, or (at your option) any later version.
  * 
  * Maintainer: Tal Aloni <tal@kmrom.com>
+ * 
+ * Modified 2026 in pstfileformat-ng (changes marked "fork:", see FORK-CHANGES.md).
  */
 using System;
 using System.Collections.Generic;
@@ -105,7 +107,8 @@ namespace PSTFileFormat
                 wPropType == PropertyTypeName.PtypBinary ||
                 wPropType == PropertyTypeName.PtypObject ||
                 wPropType == PropertyTypeName.PtypGuid ||
-                wPropType == PropertyTypeName.PtypMultiString)
+                wPropType == PropertyTypeName.PtypMultiString ||
+                ((ushort)wPropType & 0x1000) != 0) // fork: all multi-valued types are stored externally (HNID)
             {
                 return true;
             }

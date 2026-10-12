@@ -37,3 +37,9 @@ Technical References:
 License:
 ========
 PSTFileFormat is licensed under the GNU Lesser Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+Fork notice (pstfileformat-ng):
+===============================
+pstfileformat-ng is a maintained fork of PSTFileFormat 1.3.1 (https://github.com/ROM-Knowledgeware/PSTFileFormat,
+unchanged upstream since 2019). It is used by pst-export (separate repository).
+See FORK-CHANGES.md for the list of changes. License: LGPL-3.0-or-later (COPYING.LESSER, COPYING).

@@ -1,0 +1,9 @@
+<Project>
+  <!-- Stops MSBuild from picking up Directory.Build.props of a superproject when used as a submodule. -->
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <Version>1.3.1-fork.1</Version>
+  </PropertyGroup>
+</Project>

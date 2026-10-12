@@ -5,6 +5,8 @@
  * either version 3 of the License, or (at your option) any later version.
  * 
  * Maintainer: Tal Aloni <tal@kmrom.com>
+ * 
+ * Modified 2026 in pstfileformat-ng (changes marked "fork:", see FORK-CHANGES.md).
  */
 using System;
 using System.Collections.Generic;
@@ -27,6 +29,10 @@ namespace PSTFileFormat
         private WriterCompatibilityMode m_writerCompatibilityMode;
         
         FileStream m_stream;
+
+        // fork: in-memory allocation index for AllocationHelper (largest free run per AMap page)
+        internal List<int> AMapMaxFree = new List<int>();
+        internal List<bool> AMapAlignedFail = new List<bool>();
 
         public PSTFile(string path) : this(path, FileAccess.ReadWrite, WriterCompatibilityMode.Outlook2003RTM)
         { 

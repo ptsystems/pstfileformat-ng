@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Fork of PSTFileFormat 1.3.1 (ROM Knowledgeware, LGPL-3.0-or-later) including its Utilities,
+       converted to an SDK-style project for .NET 8. Changes against upstream are marked "fork:"
+       and listed in FORK-CHANGES.md. This project stays under LGPL-3.0-or-later. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>PSTFileFormat</RootNamespace>
+    <AssemblyName>PSTFileFormat</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);CS0618;CS0162;CS0168;CS0219;CS0414;CA1416;SYSLIB0011</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <PackageLicenseExpression>LGPL-3.0-or-later</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="PSTFileFormat\**\*.cs" Exclude="PSTFileFormat\Properties\AssemblyInfo.cs" />
+    <Compile Include="Utilities\**\*.cs" Exclude="Utilities\Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
+  </ItemGroup>
+</Project>

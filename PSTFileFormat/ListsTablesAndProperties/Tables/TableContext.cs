@@ -5,6 +5,8 @@
  * either version 3 of the License, or (at your option) any later version.
  * 
  * Maintainer: Tal Aloni <tal@kmrom.com>
+ * 
+ * Modified 2026 in pstfileformat-ng (changes marked "fork:", see FORK-CHANGES.md).
  */
 using System;
 using System.Collections.Generic;
@@ -1143,6 +1145,12 @@ namespace PSTFileFormat
                 case PropertyTypeName.PtypInteger16:
                     return 2;
                 case PropertyTypeName.PtypTime:
+                    return 8;
+                // fork: Int64, Floating64, Currency (0x6) and FloatingTime (0x7) are 8 bytes wide as well
+                case PropertyTypeName.PtypInteger64:
+                case PropertyTypeName.PtypFloating64:
+                case (PropertyTypeName)0x0006:
+                case (PropertyTypeName)0x0007:
                     return 8;
                 default:
                     return 4;
