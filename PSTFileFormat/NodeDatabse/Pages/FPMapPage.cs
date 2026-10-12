@@ -5,6 +5,8 @@
  * either version 3 of the License, or (at your option) any later version.
  *
  * Maintainer: Tal Aloni <tal@kmrom.com>
+ * 
+ * Modified 2026 in pstfileformat-ng (changes marked "fork:", see FORK-CHANGES.md).
  */
 using System;
 using System.Collections.Generic;
