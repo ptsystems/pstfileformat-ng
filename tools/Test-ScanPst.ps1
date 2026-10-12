@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$PstPath,
     [Parameter(Mandatory=$true)][string]$OutputDirectory,
-    [string]$ScanPst = 'C:\Program Files\Microsoft Office\root\Office16\SCANPST.EXE'
+    [string]$ScanPst = 'C:\Program Files\Microsoft Office\root\Office16\SCANPST.EXE',
+    [ValidateRange(1,86400)][int]$TimeoutSeconds = 60
 )
 $ErrorActionPreference='Stop'
 if (!(Test-Path -LiteralPath $ScanPst)) { throw "SCANPST not found: $ScanPst" }
@@ -16,7 +17,7 @@ Copy-Item -LiteralPath $source -Destination $copy
 $hash=(Get-FileHash -LiteralPath $copy -Algorithm SHA256).Hash
 $arguments='-file "{0}" -silent -no repair -log replace' -f $copy
 $process=Start-Process -FilePath $ScanPst -ArgumentList $arguments -PassThru
-if (!$process.WaitForExit(60000)) { throw "SCANPST timeout; inspect PID $($process.Id)" }
+if (!$process.WaitForExit($TimeoutSeconds * 1000)) { throw "SCANPST timeout; inspect PID $($process.Id)" }
 $log=Join-Path $output 'input.log'
 if (!(Test-Path -LiteralPath $log)) { throw 'SCANPST produced no log' }
 # This build emits UTF-16LE without a BOM. Default Get-Content misdecodes it.

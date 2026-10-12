@@ -50,7 +50,7 @@ It does not patch the original file or copy source-store identity/synchronizatio
 12 library tests cover creation regressions, legacy OST headers, compressed and uncompressed
 4K stores with multiple index levels, 14-bit heap item IDs and second-block heap IDs,
 indexed property contexts, damaged header/NBT/BBT recovery, unsupported/truncated input
-and read-only/no-clobber behavior. The exporter supplies 16 additional tests including
+and read-only/no-clobber behavior. The exporter supplies 18 additional tests including
 full OST-to-PST conversion, damaged messages/content tables, partial attachment recovery,
 source preservation and cancellation.
 
@@ -65,7 +65,9 @@ attachment-descriptor diagnostic on **both** the PST baseline and the OST; there
 is a differential read check, not a clean libpff validation claim.
 
 The exporter records SCANPST results for rebuilt PSTs in its `docs/validation` directory.
-A real Outlook OST from a mailbox has not yet been supplied/tested.
+Real mailbox PST/OST samples are also covered by validation on the test VM. The exporter records
+completed anonymous counts and content-comparison results in `docs/validation/real-mailbox-results.json`;
+original files, message data and raw reports remain on the VM.
 
 ## Boundaries
 
@@ -78,8 +80,8 @@ A real Outlook OST from a mailbox has not yet been supplied/tested.
   every allocation-map bit, reference count, search index or Outlook synchronization invariant.
 - No raw unindexed-block carving, no repair of corrupt block payloads, and no automatic choice
   between conflicting detached records. If valid leaf pages are gone, their records may be lost.
-- Recovery currently inventories the index in memory. Multi-gigabyte production OSTs and
-  broad version coverage remain to be tested; this is experimental, not a SCANPST replacement.
+- Recovery currently inventories the index in memory. Broader production-file and
+  version coverage is still needed; this is experimental, not a SCANPST replacement.
 
 ## Sources
 
