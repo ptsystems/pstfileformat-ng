@@ -1157,8 +1157,7 @@ namespace PSTFileFormat
             }
         }
 
-        [Obsolete]
-        // We no longer create new TCs, we simply use the template and modify to another data tree
+        // fork: used to initialize table schemas when creating a PST without a template.
         public static TableContext CreateNewTableContext(PSTFile file, List<TableColumnDescriptor> columns)
         {
             HeapOnNode heap = HeapOnNode.CreateNewHeap(file);

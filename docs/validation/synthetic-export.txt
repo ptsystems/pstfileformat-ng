@@ -1,0 +1,39 @@
+
+Version 16.0.20430.20032
+
+
+Begin Processing C:\temp\PST-Lab\generated-v6.pst
+Start Scanning C:\temp\PST-Lab\generated-v6.pst - Scan Number 1
+**Beginning NDB recovery
+
+  **Attempting to open database
+
+  **Attempting to validate header
+
+  **Attempting to validate AMap
+
+  **Attempting to validate BBT
+
+  **Attempting to validate NBT
+
+  **Attempting to validate BBT refcounts
+
+  **Attempting to validate header NID high-water marks
+
+**Beginning PST/OST recovery
+
+  **Attempting to recover all top-level objects
+
+    **Store created by build: (not available)
+
+  **Attempting to walk all folders
+
+  **Attempting to locate any orphaned folders/messages
+
+  **Performing final HMP validation
+
+  **Attempting to check top-level objects for consistency
+
+  **Updating folder hierarchy
+
+Finished Scanning C:\temp\PST-Lab\generated-v6.pst - Scan Number 1

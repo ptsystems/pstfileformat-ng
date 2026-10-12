@@ -1,5 +1,21 @@
 PSTFileFormat is an open source library written in C# designed to read and write to Outlook PST files.
 
+Create a new Unicode PST without Outlook or a template:
+
+```csharp
+var pst = PSTFile.Create("archive.pst", "Archive");
+try
+{
+    pst.BeginSavingChanges();
+    pst.TopOfPersonalFolders.CreateChildFolder("Export", FolderItemTypeName.Note);
+    pst.EndSavingChanges();
+}
+finally { pst.CloseFile(); }
+```
+
+Existing files are never overwritten. Creation currently supports Unicode wVer 23.
+See [creation and SCANPST validation](docs/creation-and-scanpst.md) for evidence and limits.
+
 Usage Examples:
 ===============
 List all folders in a PST file:

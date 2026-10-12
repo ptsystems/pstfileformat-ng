@@ -4,6 +4,7 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: tolerate an absent optional SDO.
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -28,7 +29,7 @@ namespace PSTFileFormat
             if (m_data == null)
             {
                 PSTNode node = m_file.GetNode((uint)InternalNodeName.NID_SEARCH_DOMAIN_OBJECT);
-                if (node.DataTree == null)
+                if (node == null || node.DataTree == null)
                 {
                     m_data = new byte[0];
                 }

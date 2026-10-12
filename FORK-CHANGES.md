@@ -16,10 +16,12 @@ The fork as a whole remains under LGPL-3.0-or-later.
 | 4 | Tables | `ListsTablesAndProperties/Tables/TableColumnDescriptor.cs` | all multi-valued types are stored externally (HNID) | multi-valued cells are variable-length; upstream only handled some of them |
 | 5 | Messages | `Messaging/Messages/MessageObject.cs` | `PreserveLastModificationTime` | upstream stamps "now" on every save |
 | 6 | Allocation | `NodeDatabse/AllocationHelper.cs`, `PSTFile.cs` | in-memory index of the largest free run per AMap page | upstream re-reads every AMap page from the start of the file on every allocation (quadratic). Measured: 1,000 messages x 440 KB took 5:49 min with per-100 time growing from 4.7 s to 70 s; with the index 6 s, flat at ~100 MB/s |
+| 7 | Creation | `PSTFile.Create.cs`, `PSTHeader.cs`, `TableContext.cs` | Create new Unicode PSTs from structures, with required store/folder/table objects and observed Outlook 16 compatibility structures | remove the external template requirement |
+| 8 | Search | `SearchDomainObject.cs` | treat an absent optional SDO as empty | permit writes to minimal stores and stores processed by SCANPST |
+
+Validation and research notes: [docs/creation-and-scanpst.md](docs/creation-and-scanpst.md).
 
 Known upstream limitations that are **not** fixed yet:
 
-- The library cannot create a new PST file; it opens an existing Unicode PST (wVer 23).
-  Callers currently copy an empty template PST created by Outlook.
 - No 4K-page PST (wVer 36/37, Outlook 2013+ "large" format) support.
-- Search management queue touches the Windows Search service on Windows (`SearchManagementQueue`).
+- Search indexing is not implemented. Windows Search service inspection exists as a helper; automatic detection is disabled in the current constructor.

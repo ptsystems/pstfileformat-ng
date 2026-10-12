@@ -4,6 +4,7 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: initialize new Unicode stores.
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -62,6 +63,29 @@ namespace PSTFileFormat
         public byte[] rgbReserved2 = new byte[3];
         public byte bReserved;
         public byte[] rgbReserved3 = new byte[32];
+
+        // fork: initialize counters above the reserved/internal NID range.
+        internal PSTHeader()
+        {
+            wMagicClient = "SM";
+            wVer = (ushort)PSTVersion.Unicode;
+            wVerClient = (ushort)ClientVersion.PersonalFolders;
+            bPlatformCreate = bPlatformAccess = 1;
+            bidUnused = new BlockID(0);
+            bidNextP = new BlockID(0x100);
+            bidNextB = new BlockID(0x1000);
+            dwUnique = 1;
+            for (int i = 0; i < rgnid.Length; i++) rgnid[i] = 0x400;
+            foreach (int i in new[] { 2, 13, 14, 15 }) rgnid[i] = 0x403;
+            root = new RootStructure(new byte[RootStructure.Length], 0);
+            root.ibFileEOF = AllocationMapPage.FirstPageOffset + AllocationMapPage.MapppedLength;
+            root.ibAMapLast = AllocationMapPage.FirstPageOffset;
+            root.cbAMapFree = AllocationMapPage.MapppedLength - 4 * Page.Length;
+            root.fAMapValid = RootStructure.VALID_AMAP1;
+            // Deprecated free maps: conservative "full" values; the allocator updates rgbFM.
+            Array.Fill(rgbFP, (byte)0xFF);
+            rgbFM[0] = 0xFF;
+        }
 
         public PSTHeader(byte[] buffer)
         {
