@@ -61,6 +61,46 @@ namespace PSTFileFormat
             }
         }
 
+        // fork: stream subnode-backed properties; heap values remain small bounded buffers.
+        public System.IO.Stream OpenExternalRecord(PropertyContextRecord record)
+        {
+            if (!record.IsExternal) throw new ArgumentException("Not an external record");
+            var hnid = record.HeapOrNodeID;
+            if (hnid.IsEmpty || hnid.IsHeapID)
+                return new System.IO.MemoryStream(GetExternalRecordData(record), false);
+            var node = m_subnodeBTree?.GetSubnode(hnid.NodeID) ?? throw new MissingSubnodeException();
+            return node.DataTree?.OpenRead() ?? new System.IO.MemoryStream(Array.Empty<byte>(), false);
+        }
+
+        public int GetExternalRecordLength(PropertyContextRecord record)
+        {
+            if (!record.IsExternal) throw new ArgumentException("Not an external record");
+            var hnid = record.HeapOrNodeID;
+            if (hnid.IsEmpty || hnid.IsHeapID) return GetExternalRecordData(record).Length;
+            var node = m_subnodeBTree?.GetSubnode(hnid.NodeID) ?? throw new MissingSubnodeException();
+            return node.DataTree?.TotalDataLength ?? 0;
+        }
+
+        // fork: caller owns input and must abort its transaction after failure.
+        public void SetExternalPropertyFromStream(PropertyID id, PropertyTypeName type,
+            System.IO.Stream input, int length, System.Threading.CancellationToken token = default)
+        {
+            if (length < 0) throw new ArgumentOutOfRangeException(nameof(length));
+            token.ThrowIfCancellationRequested();
+            if (length <= HeapOnNode.MaximumAllocationLength)
+            {
+                var bytes = new byte[length]; input.ReadExactly(bytes);
+                if (input.ReadByte() != -1) throw new System.IO.InvalidDataException("Payload length mismatch.");
+                SetExternalProperty(id, type, bytes); return;
+            }
+            var tree = DataTree.FromStream(File, input, length, token);
+            RemoveProperty(id);
+            m_subnodeBTree ??= new SubnodeBTree(File);
+            var nid = File.Header.AllocateNextNodeID(NodeTypeName.NID_TYPE_LTP);
+            m_subnodeBTree.InsertSubnodeEntry(nid, tree, null);
+            AddRecord(new PropertyContextRecord { wPropId = id, wPropType = type, HeapOrNodeID = new HeapOrNodeID(nid) });
+        }
+
         public void RemoveProperty(PropertyID propertyID)
         {
             PropertyContextRecord oldRecord = GetRecordByPropertyID(propertyID);
@@ -488,7 +528,7 @@ namespace PSTFileFormat
                 {
                     // Note: We do not count the length of PtypObjectRecord
                     // The object length itself will be counted seperately
-                    result += GetExternalRecordData(record).Length;
+                    result += GetExternalRecordLength(record); // fork: sizes must not materialize attachment payloads
                 }
                 else if (record.wPropType == PropertyTypeName.PtypBoolean)
                 {

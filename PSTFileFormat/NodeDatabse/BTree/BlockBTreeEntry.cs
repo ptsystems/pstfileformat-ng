@@ -4,6 +4,7 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026 in pstfileformat-ng: fork: read modern OST block-index metadata.
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -18,6 +19,7 @@ namespace PSTFileFormat
         public BlockRef BREF;
         public ushort cb;   // The count of bytes of the raw data contained in the block (excluding the block trailer and alignment padding)
         public ushort cRef; // Reference count: indicating the count of references to this block.
+        public ushort cbInflated; // fork: expanded size in 4K entries; zero for legacy entries.
         //public uint dwPadding
 
         public BlockBTreeEntry()
@@ -25,11 +27,17 @@ namespace PSTFileFormat
             BREF = new BlockRef();
         }
 
-        public BlockBTreeEntry(byte[] buffer, int offset)
+        public BlockBTreeEntry(byte[] buffer, int offset) : this(buffer, offset, false)
+        {
+        }
+
+        // fork: Unicode 4K places expanded size before the reference count.
+        public BlockBTreeEntry(byte[] buffer, int offset, bool unicode4K)
         {
             BREF = new BlockRef(buffer, offset + 0);
             cb = LittleEndianConverter.ToUInt16(buffer, offset + 16);
-            cRef = LittleEndianConverter.ToUInt16(buffer, offset + 18);
+            cbInflated = unicode4K ? LittleEndianConverter.ToUInt16(buffer, offset + 18) : (ushort)0;
+            cRef = LittleEndianConverter.ToUInt16(buffer, offset + (unicode4K ? 20 : 18));
         }
 
         public byte[] GetBytes()

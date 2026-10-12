@@ -6,6 +6,7 @@
  * 
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
+// Modified 2026 in pstfileformat-ng: write associated folder items.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -15,6 +16,7 @@ namespace PSTFileFormat
 {
     public class PSTFolder : PSTNode
     {
+        private NamedTableContext m_associatedContentsTable; // fork: buffered FAI table
         private Nullable<int> m_contentCount; // We use it to update the parent hierarchy table in a single update
         private NamedTableContext m_contentsTable; // We use it for buffering purposes
 
@@ -36,6 +38,7 @@ namespace PSTFileFormat
             {
                 m_contentsTable.SaveChanges(GetContentsTableNodeID());
             }
+            m_associatedContentsTable?.SaveChanges(GetAssociatedContentsTableNodeID());
             base.SaveChanges();
         }
 
@@ -100,8 +103,7 @@ namespace PSTFileFormat
 
         public TableContext GetAssociatedContentsTable()
         {
-            PSTNode node = GetAssociatedContentsTableNode();
-            return node.TableContext;
+            return m_associatedContentsTable ??= GetAssociatedContentsTableNode().NamedTableContext;
         }
 
         public List<PSTFolder> GetChildFolders()
@@ -356,6 +358,15 @@ namespace PSTFileFormat
             childFolder.Delete();
 
             this.File.SearchManagementQueue.DeleteFolder(childFolder.NodeID, this.NodeID);
+        }
+
+        // fork: hidden folder items do not contribute to normal or unread message counts.
+        public void AddAssociatedMessage(MessageObject message)
+        {
+            var table = (NamedTableContext)GetAssociatedContentsTable();
+            AddContentTableColumns(table);
+            UpdateMessage(message, table, table.AddRow(message.NodeID.Value));
+            PC.SetInt32Property((PropertyID)0x3617, table.RowCount);
         }
 
         public void AddMessage(MessageObject message)

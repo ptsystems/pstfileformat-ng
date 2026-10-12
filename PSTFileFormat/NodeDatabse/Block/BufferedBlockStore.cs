@@ -57,6 +57,13 @@ namespace PSTFileFormat
             }
         }
 
+        // fork: sequential payload reads must not retain every block in the cache.
+        protected Block GetBlockWithoutCaching(BlockID id)
+        {
+            if (m_blockBuffer.TryGetValue(id.Value, out var cached)) return cached;
+            return m_file.FindBlockByBlockID(id.Value) ?? throw new System.IO.InvalidDataException("Missing referenced block.");
+        }
+
         protected bool IsBlockPendingWrite(Block block)
         {
             return IsBlockPendingWrite(block.BlockID);

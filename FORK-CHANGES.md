@@ -28,3 +28,12 @@ Known upstream limitations that are **not** fixed yet:
 
 - No ANSI, WIP (wVer 37), 4K writing, or OST writing. Version 36 reading is experimental; see [OST/recovery scope](docs/ost-and-recovery.md).
 - Search indexing is not implemented. Windows Search service inspection exists as a helper; automatic detection is disabled in the current constructor.
+
+2026-10-13: corrected Unicode 4K BBT expanded-size/reference-count decoding and the
+synthetic fixture's BBT layout. Samples of real OST metadata confirm the distinction;
+see `docs/ost-and-recovery.md`.
+
+- Added sequential `DataTree.OpenRead` and exact-length `DataTree.FromStream` for blockwise payload transfer.
+  The latter persists blocks immediately and requires aborting the enclosing transaction on failure.
+- Property-context stream setters and length-only accounting avoid materializing large external values.
+- Added associated-message creation and separate folder-table writes; ordinary content counts stay unchanged.

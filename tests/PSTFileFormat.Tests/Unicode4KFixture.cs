@@ -12,6 +12,7 @@ internal static class Unicode4KFixture
         using var input = new PSTFile(source, FileAccess.Read);
         var nodes = input.EnumerateNodes().ToList();
         var blocks = new List<BlockBTreeEntry>();
+        var expandedSizes = new Dictionary<ulong, ushort>();
         void Collect(BTreePage page)
         {
             if (page is BlockBTreeLeafPage leaf) blocks.AddRange(leaf.BlockEntryList);
@@ -25,6 +26,7 @@ internal static class Unicode4KFixture
         {
             input.BaseStream.Position = (long)entry.BREF.ib;
             byte[] raw = new byte[entry.cb]; input.BaseStream.ReadExactly(raw);
+            expandedSizes.Add(entry.BREF.bid.Value, (ushort)raw.Length);
             byte[] disk = raw;
             if (compress && raw.Length > 0)
             {
@@ -77,7 +79,15 @@ internal static class Unicode4KFixture
             return Page(entries, width, type, level);
         }
         var nbytes = nodes.Select(n => { var b = new byte[32]; n.WriteBytes(b, 0); return b; }).ToList();
-        var bbytes = blocks.OrderBy(b => b.BREF.bid.Value).Select(b => { var bytes = new byte[24]; b.WriteBytes(bytes, 0); return bytes; }).ToList();
+        // fork: 4K BBT entries put expanded size at +18 and reference count at +20.
+        // The legacy writer puts cRef at +18, which makes other readers miss compression.
+        var bbytes = blocks.OrderBy(b => b.BREF.bid.Value).Select(b =>
+        {
+            var bytes = new byte[24]; b.WriteBytes(bytes, 0);
+            LittleEndianWriter.WriteUInt16(bytes, 18, expandedSizes[b.BREF.bid.Value]);
+            LittleEndianWriter.WriteUInt16(bytes, 20, b.cRef);
+            return bytes;
+        }).ToList();
         var header = input.Header;
         header.root.BREFNBT = Tree(nbytes, 32, 0x81);
         header.root.BREFBBT = Tree(bbytes, 24, 0x80);

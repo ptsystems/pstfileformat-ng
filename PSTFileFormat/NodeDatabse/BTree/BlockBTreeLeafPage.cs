@@ -33,7 +33,8 @@ namespace PSTFileFormat
             for (int index = 0; index < numberOfEntries; index++)
             {
                 int offset = index * cbEnt;
-                BlockBTreeEntry entry = new BlockBTreeEntry(buffer, offset);
+                // fork: 4K block-index metadata differs from the legacy 512-byte layout.
+                BlockBTreeEntry entry = new BlockBTreeEntry(buffer, offset, buffer.Length == 4096);
                 BlockEntryList.Add(entry);
             }
         }

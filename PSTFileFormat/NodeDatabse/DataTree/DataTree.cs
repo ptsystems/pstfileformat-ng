@@ -16,7 +16,7 @@ using Utilities;
 
 namespace PSTFileFormat
 {
-    public class DataTree : BufferedBlockStore
+    public partial class DataTree : BufferedBlockStore
     {
         private bCryptMethodName m_bCryptMethod;
         private Block m_rootBlock; // can be DataBlock, XBlock or XXBlock (or null [if we deleted the data tree])

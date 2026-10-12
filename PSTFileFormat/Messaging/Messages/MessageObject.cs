@@ -300,12 +300,16 @@ namespace PSTFileFormat
         }
 
         public static MessageObject CreateNewMessage(PSTFile file, FolderItemTypeName folderItemType, NodeID parentNodeID, Guid searchKey)
+            => CreateNewMessage(file, folderItemType, parentNodeID, searchKey, false);
+
+        // fork: associated items use a separate node type and contents table.
+        public static MessageObject CreateNewMessage(PSTFile file, FolderItemTypeName folderItemType, NodeID parentNodeID, Guid searchKey, bool associated)
         {
             // [MS-PST] The following properties must be present in any valid Message object PC:
             PropertyContext pc = PropertyContext.CreateNewPropertyContext(file);
             pc.SetStringProperty(PropertyID.PidTagMessageClass, GetMessageClass(folderItemType));
             
-            pc.SetInt32Property(PropertyID.PidTagMessageFlags, 0);
+            pc.SetInt32Property(PropertyID.PidTagMessageFlags, associated ? 0x40 : 0);
             pc.SetInt32Property(PropertyID.PidTagMessageStatus, 0);
             pc.SetDateTimeProperty(PropertyID.PidTagCreationTime, DateTime.UtcNow);
             pc.SetDateTimeProperty(PropertyID.PidTagLastModificationTime, DateTime.UtcNow);
@@ -319,7 +323,7 @@ namespace PSTFileFormat
             
             pc.SaveChanges();
 
-            NodeID pcNodeID = file.Header.AllocateNextNodeID(NodeTypeName.NID_TYPE_NORMAL_MESSAGE);
+            NodeID pcNodeID = file.Header.AllocateNextNodeID(associated ? NodeTypeName.NID_TYPE_ASSOC_MESSAGE : NodeTypeName.NID_TYPE_NORMAL_MESSAGE);
             file.NodeBTree.InsertNodeEntry(pcNodeID, pc.DataTree, pc.SubnodeBTree, parentNodeID);
 
             // NOTE: According to [MS-PST], A Recipient Table MUST exist for any Message object,

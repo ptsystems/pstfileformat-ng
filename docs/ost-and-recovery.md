@@ -49,7 +49,7 @@ It does not patch the original file or copy source-store identity/synchronizatio
 
 ## Validation
 
-22 library tests cover creation regressions, legacy OST headers, compressed and uncompressed
+23 library tests cover creation regressions, legacy OST headers, compressed and uncompressed
 4K stores with multiple index levels, 14-bit heap item IDs and second-block heap IDs,
 indexed property contexts, damaged header/NBT/BBT recovery, unsupported/truncated input
 and read-only/no-clobber behavior. The exporter supplies 18 additional tests including
@@ -103,3 +103,25 @@ slot, and does not validate the different version-36 allocation maps.
 
 [MS-PST FPMap overview](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-pst/e3948d31-8c7a-41a6-b08c-5edf1f7274a4)
 and sections 2.2.2.7.1/2.2.2.7.6 of the specification describe the required page metadata and coverage.
+
+### 4K block-index metadata correction (2026-10-13)
+
+A read-only inspection of one BBT leaf from each real OST confirmed the layout:
+stored length at entry +16, expanded length at +18, reference count at +20.
+All 130 sampled entries matched the expanded length in their block trailer,
+including 38 compressed blocks.
+
+The fixture had reused the legacy entry writer, putting the reference count at +18.
+It now writes the modern layout. The library also exposes `cbInflated` and reads the
+modern reference count correctly; legacy entry parsing/writing remains unchanged.
+Actual decompression already used the block trailer, explaining why our reader had
+accepted the old fixture and the real files. No new strict index/trailer consistency
+requirement has been added. A regression covers both layouts.
+
+The deliberately minimal synthetic fixture is not a complete Outlook OST writer.
+OST writing remains unsupported.
+
+Validation of this correction: 23 library tests and 18 exporter tests pass. The
+corrected compressed fixture converts to a fresh PST with 46 valid source blocks,
+one recovered message, zero partial/skipped messages and no diagnostic findings.
+This small fixture check supplements, and does not replace, the existing real-mailbox evidence.

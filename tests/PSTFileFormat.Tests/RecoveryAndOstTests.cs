@@ -43,6 +43,21 @@ public sealed class RecoveryAndOstTests : IDisposable
         recovery.ValidateBlocks(); Assert.Empty(recovery.RecoveryReport.Issues);
         Assert.Equal(hash, SHA256.HashData(File.ReadAllBytes(ost)));
     }
+
+    [Fact]
+    public void ModernBlockIndexSeparatesExpandedSizeFromReferenceCount()
+    {
+        string source = Make(), ost = P("index-layout.ost");
+        Unicode4KFixture.Convert(source, ost);
+        using var legacy = new PSTFile(source, FileAccess.Read);
+        using var modern = new PSTFile(ost, FileAccess.Read);
+        var original = legacy.FindBlockEntryByBlockID(legacy.FindNodeEntryByNodeID(0x21).bidData.Value);
+        var converted = modern.FindBlockEntryByBlockID(original.BREF.bid.Value);
+        Assert.Equal(original.cb, converted.cbInflated);
+        Assert.Equal(original.cRef, converted.cRef);
+        Assert.True(converted.cb < converted.cbInflated);
+        Assert.Equal((ushort)0, original.cbInflated);
+    }
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
