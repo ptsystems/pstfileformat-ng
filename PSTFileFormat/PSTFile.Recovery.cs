@@ -114,8 +114,60 @@ namespace PSTFileFormat
             }
         }
 
+        /// <summary>Checks Unicode-23 allocation-map pages, reserved slots and the free-space total.
+        /// Does not establish that every allocated slot has a live owner. Not a 4K OST map validator.</summary>
+        public void ValidateAllocationMaps(CancellationToken cancellationToken = default)
+        {
+            if (RecoveryReport == null) throw new InvalidOperationException("Open with OpenForRecovery first.");
+            if (Header.wVer != 23) throw new NotSupportedException("Allocation-map validation supports Unicode version 23 only.");
+            RecoveryReport.Issues.RemoveAll(i => i.Code == "MAP_PAGE" || i.Code == "MAP_RESERVATION" || i.Code == "MAP_FREE");
+            byte[] ReadMap(long offset, PageTypeName type)
+            {
+                try
+                {
+                    if (offset < 0 || offset > BaseStream.Length - 512) throw new InvalidDataException("Map outside file.");
+                    byte[] page = new byte[512];
+                    BaseStream.Position = offset;
+                    BaseStream.ReadExactly(page);
+                    if (page[496] != (byte)type || page[497] != (byte)type ||
+                        BitConverter.ToUInt16(page, 498) != 0 || BitConverter.ToUInt64(page, 504) != (ulong)offset ||
+                        BitConverter.ToUInt32(page, 500) != PSTCRCCalculation.ComputeCRC(page, 496))
+                        throw new InvalidDataException("Invalid allocation-page type, checksum, signature or BID.");
+                    return page;
+                }
+                catch (Exception ex) when (IsDataError(ex))
+                { RecoveryReport.Add("MAP_PAGE", type + ": " + ex.Message, (ulong)offset); return null; }
+            }
+            ulong free = 0;
+            bool allAMapsValid = true;
+            for (long offset = AllocationMapPage.FirstPageOffset, index = 0; offset < BaseStream.Length;
+                offset += AllocationMapPage.MapppedLength, index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var amap = ReadMap(offset, PageTypeName.ptypeAMap);
+                if (amap == null) allAMapsValid = false;
+                else
+                    for (int i = 0; i < 496; i++)
+                        for (int bit = 0; bit < 8; bit++)
+                            if ((amap[i] & (1 << bit)) == 0) free += 64;
+                void Reserved(int relative)
+                {
+                    if (amap != null && amap[relative / 512] != 255)
+                        RecoveryReport.Add("MAP_RESERVATION", "Required map page is not fully allocated.", (ulong)(offset + relative));
+                }
+                Reserved(0);
+                if (index % 8 == 0) { ReadMap(offset + 512, PageTypeName.ptypePMap); Reserved(512); }
+                if (index >= 128 && (index - 128) % 496 == 0)
+                { ReadMap(offset + 1024, PageTypeName.ptypeFMap); Reserved(1024); }
+                if (index >= 8192 && (index - 8192) % 31744 == 0)
+                { ReadMap(offset + 1024, PageTypeName.ptypeFPMap); Reserved(1024); }
+            }
+            if (allAMapsValid && free != Header.root.cbAMapFree)
+                RecoveryReport.Add("MAP_FREE", $"Bitmap free bytes {free}, header free bytes {Header.root.cbAMapFree}.");
+        }
+
         // Public for callers that perform best-effort per-item recovery; never swallow cancellation/OOM.
-        public static bool IsDataError(Exception ex) => ex is IOException || ex is ArgumentException ||
+        public static bool IsDataError(Exception ex) => ex is IOException || ex is InvalidDataException || ex is ArgumentException ||
             ex is InvalidChecksumException || ex is InvalidBlockIDException || ex is NotSupportedException ||
             ex is IndexOutOfRangeException || ex is KeyNotFoundException || ex is FormatException || ex is OverflowException || ex is InvalidCastException ||
             ex.GetType() == typeof(Exception) ||

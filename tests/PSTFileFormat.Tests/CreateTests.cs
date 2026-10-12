@@ -9,6 +9,24 @@ public sealed class CreateTests : IDisposable
     public void Dispose() => Directory.Delete(directory, true);
 
     [Fact]
+    public void AllocationValidationDetectsCorruptCompatibilityPages()
+    {
+        string path = PathFor("maps.pst");
+        using (var created = PSTFile.Create(path)) { }
+        using (var good = PSTFile.OpenForRecovery(path))
+        {
+            good.ValidateAllocationMaps();
+            Assert.Empty(good.RecoveryReport.Issues);
+        }
+        byte[] bytes = File.ReadAllBytes(path);
+        bytes[0x4600] ^= 1;
+        File.WriteAllBytes(path, bytes);
+        using var bad = PSTFile.OpenForRecovery(path);
+        bad.ValidateAllocationMaps();
+        Assert.Contains(bad.RecoveryReport.Issues, i => i.Code == "MAP_PAGE" && i.Offset == 0x4600);
+    }
+
+    [Fact]
     public void CreatesIndependentStoresWithPersistentIdentityAndRequiredTables()
     {
         byte[] first;

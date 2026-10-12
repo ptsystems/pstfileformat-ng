@@ -1,9 +1,9 @@
 /* Copyright (C) 2012-2016 ROM Knowledgeware. All rights reserved.
- * 
+ *
  * You can redistribute this program and/or modify it under the terms of
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
- * 
+ *
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -15,15 +15,18 @@ namespace PSTFileFormat
 {
     public class FPMapPage : Page // FPMAPPAGE
     {
-        public const int FirstPageOffset = 0x7C004A00; // offset of the first FMAPPAGE within the PST file (0x4A00 + 253952 * 64 * 128)
-        public const long MapppedLength = 8061452288; // the number of bytes mapped by an FMap (496 * 253952 * 64)
+        // fork: FPMap follows the PMap, not an FMap, at this AMap boundary.
+        public const int FirstPageOffset = 0x7C004800; // 0x4800 + 253952 * 64 * 128
+        public const long MapppedLength = 8061452288; // the number of bytes mapped by an FPMap (496 * 253952 * 64)
 
         public byte[] rgbFPMapBits = new byte[496];
-        
+
         public FPMapPage()
         {
             pageTrailer.ptype = PageTypeName.ptypeFPMap;
             pageTrailer.wSig = 0x00; // zero for FPMap
+            // fork: match the conservative fully allocated PMaps written by this allocator.
+            Array.Fill(rgbFPMapBits, (byte)0xFF);
         }
 
         public FPMapPage(byte[] buffer) : base(buffer)
@@ -50,7 +53,7 @@ namespace PSTFileFormat
             }
             else
             {
-                return (aMapPageIndex - 128) / 496;
+                return (aMapPageIndex - 128 * 64) / (496 * 64);
             }
         }
 
@@ -58,11 +61,11 @@ namespace PSTFileFormat
         {
             if (aMapPageIndex < 128 * 64)
             {
-                return aMapPageIndex;
+                return aMapPageIndex / 8;
             }
             else
             {
-                return (aMapPageIndex - 128 * 64) % (496 * 64);
+                return ((aMapPageIndex - 128 * 64) % (496 * 64)) / 8;
             }
         }
     }

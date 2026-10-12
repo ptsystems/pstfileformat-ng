@@ -24,6 +24,8 @@ an object with a null header. Failed constructors immediately release the file h
 ```csharp
 using var store = PSTFile.OpenForRecovery("damaged.pst", scanDetachedPages: true);
 store.ValidateBlocks();
+// Version 23 only (512-byte maps); version 36 allocation maps are not covered:
+if (store.Header.wVer == 23) store.ValidateAllocationMaps();
 var report = store.RecoveryReport;
 var candidates = store.EnumerateNodes();
 ```
@@ -47,7 +49,7 @@ It does not patch the original file or copy source-store identity/synchronizatio
 
 ## Validation
 
-12 library tests cover creation regressions, legacy OST headers, compressed and uncompressed
+22 library tests cover creation regressions, legacy OST headers, compressed and uncompressed
 4K stores with multiple index levels, 14-bit heap item IDs and second-block heap IDs,
 indexed property contexts, damaged header/NBT/BBT recovery, unsupported/truncated input
 and read-only/no-clobber behavior. The exporter supplies 18 additional tests including
@@ -88,3 +90,16 @@ original files, message data and raw reports remain on the VM.
 - [MS-PST HEADER](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-pst/c9876f5a-664b-46a3-9887-ba63f113abf5)
 - [libpff format specification](https://github.com/libyal/libpff/blob/main/documentation/Personal%20Folder%20File%20%28PFF%29%20format.asciidoc): 4K pages, blocks, local descriptors and heap references.
 - [libpff block reader](https://github.com/libyal/libpff/blob/main/libpff/libpff_data_block.c): stored/uncompressed sizes and checksum ordering, checked against the specification. The C implementation is not included in this repository.
+
+### Large-file allocation regression
+
+A real OST rebuilt into a 6 GB PST exposed an inherited FPMap placement/indexing defect.
+FPMaps are reserved after the PMap at AMap indexes 8192, 39936, ...; the first physical
+FPMap is at 0x7C004800. Boundary tests check both intervals, on-disk page type/BID/CRC,
+free-space reservation and conservative full bitmap values without allocating giant fixtures.
+`ValidateAllocationMaps` checks version-23 AMap/PMap/FMap/FPMap trailers, required reserved
+slots and the bitmap/header free-space total. This does not prove ownership of every allocated
+slot, and does not validate the different version-36 allocation maps.
+
+[MS-PST FPMap overview](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-pst/e3948d31-8c7a-41a6-b08c-5edf1f7274a4)
+and sections 2.2.2.7.1/2.2.2.7.6 of the specification describe the required page metadata and coverage.

@@ -132,8 +132,22 @@ namespace PSTFileFormat
             ulong oldLength = (ulong)file.BaseStream.Length;
             ulong newLength = oldLength + AllocationMapPage.MapppedLength;
             file.BaseStream.Seek(0, SeekOrigin.End);
-            AllocationMapPage amap = new AllocationMapPage();
-            int freeSpaceInAMap = AllocationMapPage.MapppedLength - 512;
+            byte[] buffer = CreateAllocationMapSegment(oldLength, newPageIndex, out var amap, out int freeSpaceInAMap);
+            file.BaseStream.Write(buffer, 0, buffer.Length);
+            file.Header.root.ibFileEOF = newLength;
+            file.Header.root.ibAMapLast = oldLength;
+            file.Header.root.cbAMapFree += (ulong)freeSpaceInAMap;
+            file.Header.WriteToStream(file.BaseStream, file.WriterCompatibilityMode);
+
+            return amap;
+        }
+
+        // Kept separate so >2 GiB and >8 GiB boundaries can be verified without huge files.
+        private static byte[] CreateAllocationMapSegment(ulong offset, int newPageIndex,
+            out AllocationMapPage amap, out int freeSpaceInAMap)
+        {
+            amap = new AllocationMapPage();
+            freeSpaceInAMap = AllocationMapPage.MapppedLength - 512;
             byte[] buffer = new byte[AllocationMapPage.MapppedLength];
             if (newPageIndex % 8 == 0)
             { 
@@ -160,28 +174,22 @@ namespace PSTFileFormat
                     freeSpaceInAMap -= 512;
                 }
 
-                // FPMap page will always follow an FMap page
+                // fork: FPMap boundaries do not coincide with FMap boundaries; both follow a PMap.
                 if (newPageIndex >= (128 * 64) && FPMapPage.GetFPMapEntryIndex(newPageIndex) == 0)
                 {
                     // We need to write a FPMap for backward compatibility
                     FPMapPage fpmap = new FPMapPage();
                     int fpmapPageIndex = FPMapPage.GetFPMapPageIndex(newPageIndex);
                     ulong fpmapOffset = FPMapPage.FirstPageOffset + (ulong)fpmapPageIndex * FPMapPage.MapppedLength;
-                    Array.Copy(fpmap.GetBytes(fpmapOffset), 0, buffer, 1536, Page.Length);
+                    Array.Copy(fpmap.GetBytes(fpmapOffset), 0, buffer, 1024, Page.Length);
 
                     // Allocate the FPMap out of the AMap
-                    amap.AllocateSpace(1536, 512);
+                    amap.AllocateSpace(1024, 512);
                     freeSpaceInAMap -= 512;
                 }
             }
-            Array.Copy(amap.GetBytes(oldLength), 0, buffer, 0, AllocationMapPage.Length);
-            file.BaseStream.Write(buffer, 0, buffer.Length);
-            file.Header.root.ibFileEOF = newLength;
-            file.Header.root.ibAMapLast = oldLength;
-            file.Header.root.cbAMapFree += (ulong)freeSpaceInAMap;
-            file.Header.WriteToStream(file.BaseStream, file.WriterCompatibilityMode);
-
-            return amap;
+            Array.Copy(amap.GetBytes(offset), 0, buffer, 0, AllocationMapPage.Length);
+            return buffer;
         }
 
         public static void FreePageAllocation(PSTFile file, long offset)
