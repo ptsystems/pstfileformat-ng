@@ -42,9 +42,9 @@ have priority. Detached pages may represent deleted or stale data; this is candi
 not a guaranteed reconstruction of the last committed database. Without this option, only
 reachable valid index branches contribute records.
 
-The companion `pst-export` project's `analyze` and `recover` commands consume this view.
-`recover` rebuilds folders, contents tables, allocation maps and indexes in a **new version 23
-PST**, copying readable properties, recipients and attachments, including embedded messages.
+An exporter built on this library (not part of this repository) uses this view to rebuild
+folders, contents tables, allocation maps and indexes in a **new version 23 PST**,
+copying readable properties, recipients and attachments, including embedded messages.
 It does not patch the original file or copy source-store identity/synchronization metadata.
 
 ## Validation
@@ -52,9 +52,9 @@ It does not patch the original file or copy source-store identity/synchronizatio
 23 library tests cover creation regressions, legacy OST headers, compressed and uncompressed
 4K stores with multiple index levels, 14-bit heap item IDs and second-block heap IDs,
 indexed property contexts, damaged header/NBT/BBT recovery, unsupported/truncated input
-and read-only/no-clobber behavior. The exporter supplies 18 additional tests including
-full OST-to-PST conversion, damaged messages/content tables, partial attachment recovery,
-source preservation and cancellation.
+and read-only/no-clobber behavior. Full OST-to-PST conversion, damaged messages/content
+tables, partial attachment recovery, source preservation and cancellation were tested with
+that exporter.
 
 The 4K fixtures are generated from known synthetic PST structures; **they are not captured
 Outlook OSTs**. Their helper deliberately accepts only single-block input heaps. It rebuilds
@@ -66,10 +66,9 @@ same byte-for-byte content tree as the corresponding PST. It reports an embedded
 attachment-descriptor diagnostic on **both** the PST baseline and the OST; therefore this
 is a differential read check, not a clean libpff validation claim.
 
-The exporter records SCANPST results for rebuilt PSTs in its `docs/validation` directory.
-Real mailbox PST/OST samples are also covered by validation on the test VM. The exporter records
-completed anonymous counts and content-comparison results in `docs/validation/real-mailbox-results.json`;
-original files, message data and raw reports remain on the VM.
+Rebuilt PSTs were checked with SCANPST. Real mailbox PST/OST samples were validated as well,
+by comparing counts and content between source and rebuilt file. These samples contain
+personal data and are not published.
 
 ## Boundaries
 
@@ -121,7 +120,7 @@ requirement has been added. A regression covers both layouts.
 The deliberately minimal synthetic fixture is not a complete Outlook OST writer.
 OST writing remains unsupported.
 
-Validation of this correction: 23 library tests and 18 exporter tests pass. The
+Validation of this correction: the library tests and the exporter tests pass. The
 corrected compressed fixture converts to a fresh PST with 46 valid source blocks,
 one recovered message, zero partial/skipped messages and no diagnostic findings.
 This small fixture check supplements, and does not replace, the existing real-mailbox evidence.

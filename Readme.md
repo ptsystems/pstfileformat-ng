@@ -1,6 +1,51 @@
-PSTFileFormat is an open source library written in C# designed to read and write to Outlook PST files.
+# pstfileformat-ng
 
-Create a new Unicode PST without Outlook or a template:
+A C# library to read and write Outlook PST files, and to read Unicode OST files,
+without Outlook or MAPI.
+
+This is a maintained fork of [PSTFileFormat](https://github.com/ROM-Knowledgeware/PSTFileFormat)
+1.3.1 by ROM Knowledgeware (Tal Aloni), which has not changed since 2019. It fixes
+several bugs that corrupt data or make large files very slow, and adds creating new
+PST files, reading OST files and a read-only recovery view.
+
+## Package
+
+```sh
+dotnet add package ParoIT.PSTFileFormat
+```
+
+The namespaces and types are the same as in the original library (`PSTFileFormat`,
+`PSTFile`, `PSTFolder`, ...), so existing code keeps working. Target framework is .NET 8.
+
+## Changes compared to upstream
+
+Fixes:
+
+- 64-bit table cells (`PtypInteger64`, `PtypFloating64`, `PtypCurrency`, `PtypFloatingTime`)
+  were allocated with 4 bytes, which corrupted table rows.
+- Not all multi-valued properties were stored externally, although they are variable length.
+- Every save stamped the current time as last modification time. Set
+  `MessageObject.PreserveLastModificationTime` to keep the original value, for example when
+  copying mail into an archive.
+- Every allocation re-read all allocation map pages from the start of the file, so writing got
+  slower with each message. 1,000 messages of 440 KB took 5:49 min; now about 6 s.
+- Large files could place free page maps (FPMap) incorrectly.
+
+New:
+
+- String-named properties (`PidTagNameidStreamString`), e.g. categories
+  (`PS_PUBLIC_STRINGS` "Keywords") and Internet headers. Only numeric names were supported.
+- Create a new Unicode PST without Outlook or a template file.
+- Read Unicode OST files, including 4K pages and compressed blocks (version 36 is experimental).
+- `PSTFile.OpenForRecovery`: read-only view of damaged files with diagnostics.
+- Streaming of large property values and attachments, and associated (FAI) messages.
+
+Every modified file carries a modification notice, and each change is marked with a
+`fork:` comment. [FORK-CHANGES.md](FORK-CHANGES.md) lists all of them.
+
+## Examples
+
+Create a new PST:
 
 ```csharp
 var pst = PSTFile.Create("archive.pst", "Archive");
@@ -13,54 +58,65 @@ try
 finally { pst.CloseFile(); }
 ```
 
-Existing files are never overwritten. Creation currently supports Unicode wVer 23.
-See [creation and SCANPST validation](docs/creation-and-scanpst.md) for evidence and limits.
+Existing files are never overwritten.
 
-Read Unicode OST files (including experimental version 36 / 4K support) with
-`new PSTFile(path, FileAccess.Read)`. Use `PSTFile.OpenForRecovery(path)` for a read-only
-recovery view and diagnostics; the companion exporter rebuilds recoverable content into a new PST.
-See [OST reading and recovery](docs/ost-and-recovery.md) for APIs, tests and compatibility limits.
+List all folders:
 
-Usage Examples:
-===============
-List all folders in a PST file:
+```csharp
+void ListFolders(PSTFolder folder, string indent = "")
+{
+    Console.WriteLine(indent + folder.DisplayName + " (" + folder.ItemType + ")");
+    foreach (PSTFolder child in folder.GetChildFolders())
+        ListFolders(child, indent + "  ");
+}
 
-    public void ListAllFolders(PSTFile file)
-    {
-        tvFolders.Nodes.Clear();
-        PSTFolder rootFolder = file.TopOfPersonalFolders;
-        TreeNode rootNode = new TreeNode(rootFolder.DisplayName);
-        rootNode.Name = rootFolder.NodeID.Value.ToString();
-        tvFolders.Nodes.Add(rootNode);
-        AddSubFolders(rootNode, rootFolder);
-    }
+var file = new PSTFile("mailbox.ost", FileAccess.Read);
+ListFolders(file.TopOfPersonalFolders);
+file.CloseFile();
+```
 
-    public void AddSubFolders(TreeNode node, PSTFolder folder)
-    { 
-        List<PSTFolder> childFolders = folder.GetChildFolders();
-        foreach(PSTFolder childFolder in childFolders)
-        {
-            TreeNode childNode = new TreeNode(childFolder.DisplayName + " (" + childFolder.ItemType.ToString() + ")" );
-            childNode.Name = childFolder.NodeID.Value.ToString();
-            node.Nodes.Add(childNode);
-            AddSubFolders(childNode, childFolder);
-        }
-    }
+More in [creation and SCANPST validation](docs/creation-and-scanpst.md) and
+[OST reading and recovery](docs/ost-and-recovery.md).
 
-Technical References:
-=====================
-1. https://msdn.microsoft.com/en-us/library/ff385210(v=office.12).aspx
+## Limits
 
-2. https://blogs.msdn.microsoft.com/openspecification/2010/11/30/ms-pst-how-to-navigate-the-node-btree/
+- No ANSI PST files (versions 14/15), no WIP version 37.
+- No writing of OST files and no creation of 4K files.
+- No search indexing.
+- OST caches may not contain bodies or attachments that were never downloaded.
 
-3. https://blogs.msdn.microsoft.com/openspecification/2011/02/11/ms-pst-the-relationship-between-nodes-and-blocks/
+## Behaviour you may notice when upgrading
 
-License:
-========
-PSTFileFormat is licensed under the GNU Lesser Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+- The library targets .NET 8 instead of .NET Framework, and `Utilities` is part of the same
+  assembly (`PSTFileFormat.dll`), so drop a separate reference to `Utilities.dll`.
+- Saving still stamps the current time unless `PreserveLastModificationTime` is set, so
+  existing code behaves as before.
+- Malformed structures (repeated heap references, invalid heap or table dimensions) now fail
+  with an exception instead of returning wrong data.
 
-Fork notice (pstfileformat-ng):
-===============================
-pstfileformat-ng is a maintained fork of PSTFileFormat 1.3.1 (https://github.com/ROM-Knowledgeware/PSTFileFormat,
-unchanged upstream since 2019). It is used by pst-export (separate repository).
-See FORK-CHANGES.md for the list of changes. License: LGPL-3.0-or-later (COPYING.LESSER, COPYING).
+## Build and test
+
+```sh
+dotnet test tests/PSTFileFormat.Tests -c Release
+```
+
+The tests do not need Outlook. `tools/Test-ScanPst.ps1` additionally checks a file with
+SCANPST on a Windows machine with classic Outlook.
+
+## Contributing
+
+Issues and pull requests are welcome. Please include a test, or a description of how the
+file was created if it cannot be shared. Never attach PST or OST files that contain real mail.
+
+## References
+
+- [MS-PST: Outlook Personal Folders (.pst) File Format](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-pst/141923d5-15ab-4ef1-a524-6dce75aae546)
+- [MS-PST: How to navigate the node BTree](https://learn.microsoft.com/en-us/archive/blogs/openspecification/ms-pst-how-to-navigate-the-node-btree)
+- [MS-PST: The relationship between nodes and blocks](https://learn.microsoft.com/en-us/archive/blogs/openspecification/ms-pst-the-relationship-between-nodes-and-blocks)
+
+## License
+
+GNU Lesser General Public License v3.0 or later, like the original
+([COPYING.LESSER](COPYING.LESSER), [COPYING](COPYING)).
+
+Copyright (C) 2012-2016 ROM Knowledgeware. Modifications Copyright (C) 2026 paro IT GmbH.

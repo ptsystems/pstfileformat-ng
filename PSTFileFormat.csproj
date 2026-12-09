@@ -6,17 +6,54 @@
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>PSTFileFormat</RootNamespace>
     <AssemblyName>PSTFileFormat</AssemblyName>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <Nullable>disable</Nullable>
     <NoWarn>$(NoWarn);CS0618;CS0162;CS0168;CS0219;CS0414;CA1416;SYSLIB0011</NoWarn>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <PackageLicenseExpression>LGPL-3.0-or-later</PackageLicenseExpression>
+    <DebugType>portable</DebugType>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>ParoIT.PSTFileFormat</PackageId>
+    <Version>1.4.0</Version>
+    <Title>pstfileformat-ng - read and write Outlook PST files (maintained fork of PSTFileFormat)</Title>
+    <Authors>ROM Knowledgeware;paro IT GmbH</Authors>
+    <Company>paro IT GmbH</Company>
+    <Product>pstfileformat-ng</Product>
+    <Description>Read and write Outlook PST files and read Unicode OST files in C#, without Outlook or MAPI. Create new Unicode PST files without a template, read OST files including 4K pages and compressed blocks, and open damaged files read-only for recovery. Maintained fork of ROM-Knowledgeware/PSTFileFormat 1.3.1 with fixes for corrupted 64-bit table cells, multi-valued properties, lost modification times and quadratic slowdown on large files. Same namespaces and types as the original.</Description>
+    <Copyright>Copyright (C) 2012-2016 ROM Knowledgeware; modifications Copyright (C) 2026 paro IT GmbH</Copyright>
+    <PackageProjectUrl>https://github.com/paro-it-de/pstfileformat-ng</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/paro-it-de/pstfileformat-ng</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>Readme.md</PackageReadmeFile>
+    <PackageTags>pst ost outlook ms-pst mailbox archive export recovery</PackageTags>
+    <PackageReleaseNotes>See https://github.com/paro-it-de/pstfileformat-ng/blob/paro/FORK-CHANGES.md</PackageReleaseNotes>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="PSTFileFormat\**\*.cs" Exclude="PSTFileFormat\Properties\AssemblyInfo.cs" />
     <Compile Include="Utilities\**\*.cs" Exclude="Utilities\Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Readme.md" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="COPYING.LESSER" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="COPYING" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="FORK-CHANGES.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
   </ItemGroup>
+
+  <!-- Optional Authenticode signature of the assembly before it is copied and packed:
+       dotnet pack -c Release -p:AuthenticodeThumbprint=<SHA-1 thumbprint of a code signing certificate> -->
+  <Target Name="AuthenticodeSign" AfterTargets="CoreCompile" Condition="'$(AuthenticodeThumbprint)' != ''">
+    <PropertyGroup>
+      <SignToolPath Condition="'$(SignToolPath)' == ''">signtool.exe</SignToolPath>
+      <TimestampUrl Condition="'$(TimestampUrl)' == ''">http://timestamp.digicert.com</TimestampUrl>
+    </PropertyGroup>
+    <Exec Command="&quot;$(SignToolPath)&quot; sign /fd SHA256 /sha1 $(AuthenticodeThumbprint) /tr &quot;$(TimestampUrl)&quot; /td SHA256 &quot;@(IntermediateAssembly->'%(FullPath)')&quot;" />
+  </Target>
 </Project>

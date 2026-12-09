@@ -41,7 +41,7 @@ dotnet test tests/PSTFileFormat.Tests -c Release
 
 The four tests cover fresh identities, mandatory table layout, no-clobber behavior,
 invalid arguments and growth through multiple AMaps/NBT/BBT levels, including reopening
-and further writes. The exporter repository has the synthetic message/attachment tests.
+and further writes.
 
 On Windows with classic Outlook, run `tools/Test-ScanPst.ps1` against a synthetic file.
 It creates a disposable copy, uses documented `-silent -no repair -log replace` arguments,
