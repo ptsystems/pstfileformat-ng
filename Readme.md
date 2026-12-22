@@ -1,5 +1,11 @@
 # pstfileformat-ng
 
+> **This is a fork.** [ptsystems/pstfileformat-ng](https://github.com/ptsystems/pstfileformat-ng) is a
+> modified version of [paro-it-de/pstfileformat-ng](https://github.com/paro-it-de/pstfileformat-ng) 1.4.0,
+> which is itself a fork of [PSTFileFormat](https://github.com/ROM-Knowledgeware/PSTFileFormat) by
+> ROM Knowledgeware (Tal Aloni). See [Changes in this fork](#changes-in-this-fork).
+> The `ParoIT.PSTFileFormat` NuGet package is published by paro IT and does not contain these changes.
+
 A C# library to read and write Outlook PST files, and to read Unicode OST files,
 without Outlook or MAPI.
 
@@ -17,7 +23,23 @@ dotnet add package ParoIT.PSTFileFormat
 The namespaces and types are the same as in the original library (`PSTFileFormat`,
 `PSTFile`, `PSTFolder`, ...), so existing code keeps working. Target framework is .NET 8.
 
-## Changes compared to upstream
+## Changes in this fork
+
+Compared to paro-it-de/pstfileformat-ng 1.4.0:
+
+- Data trees with more than 1,021 blocks could end up referring to a freed block when they were
+  changed after a save, which made the data unreadable.
+- `DataTree.Clear()` removed only half of the blocks.
+- Writing is much faster for folders with many messages, and faster for large files.
+- `PSTFile.Create` returns the file in Outlook 2010 mode, because current SCANPST versions report
+  small messages written in Outlook 2003 mode. A new overload takes the mode as a parameter.
+- Recipients can be To, Cc or Bcc. Before, all of them were written as To.
+- The default code page of new messages and appointments is UTF-8 instead of Hebrew (1255).
+- A heap that is full now fails with an exception instead of storing a wrong reference.
+
+[FORK-CHANGES.md](FORK-CHANGES.md) has the details.
+
+## Changes in paro-it-de/pstfileformat-ng compared to PSTFileFormat 1.3.1
 
 Fixes:
 
@@ -87,6 +109,9 @@ More in [creation and SCANPST validation](docs/creation-and-scanpst.md) and
 
 ## Behaviour you may notice when upgrading
 
+- `PSTFile.Create` returns the file in Outlook 2010 mode. Opening an existing file with `new PSTFile(path)`
+  still defaults to Outlook 2003 mode; pass a `WriterCompatibilityMode` to change that.
+- New messages and appointments use code page 65001. Set `InternetCodepage` for anything else.
 - The library targets .NET 8 instead of .NET Framework, and `Utilities` is part of the same
   assembly (`PSTFileFormat.dll`), so drop a separate reference to `Utilities.dll`.
 - Saving still stamps the current time unless `PreserveLastModificationTime` is set, so

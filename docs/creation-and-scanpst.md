@@ -32,6 +32,10 @@ Observations on classic Outlook 16.0.20430.20146, Windows 11 x64, 2026-10-12:
   pointer to a standard BTH with 16-byte keys and 4-byte values. A freshly created empty
   map passes this version of SCANPST. This internal schema is an observed compatibility
   behavior, not a guarantee for all Outlook releases.
+- SCANPST 16.0.20625.20232 reports "Contents Table ..., row doesn't match sub-object" for small
+  messages written in `Outlook2003RTM` mode. The same messages written in `Outlook2007SP2` or
+  `Outlook2010RTM` mode, which calculate the message size differently, pass without diagnostics.
+  `PSTFile.Create` therefore returns the file in `Outlook2010RTM` mode.
 
 ## Reproduction and evidence
 
