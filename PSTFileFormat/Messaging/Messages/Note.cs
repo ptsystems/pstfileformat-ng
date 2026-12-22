@@ -4,6 +4,7 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026-12-22 in ptsystems/pstfileformat-ng: fork: default code page is UTF-8 instead of Hebrew.
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -51,7 +52,7 @@ namespace PSTFileFormat
             MessageObject message = CreateNewMessage(file, FolderItemTypeName.Note, parentNodeID, searchKey);
             Note note = new Note(message);
             note.MessageFlags = MessageFlags.MSGFLAG_READ;
-            note.InternetCodepage = 1255;
+            note.InternetCodepage = 65001; // fork: UTF-8, was 1255 (Hebrew)
             note.MessageDeliveryTime = DateTime.UtcNow;
             note.ClientSubmitTime = DateTime.UtcNow;
             note.SideEffects = SideEffectsFlags.seOpenForCtxMenu | SideEffectsFlags.seOpenToMove | SideEffectsFlags.seOpenToCopy | SideEffectsFlags.seCoerceToInbox | SideEffectsFlags.seOpenToDelete;

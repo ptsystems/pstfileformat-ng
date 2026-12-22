@@ -4,6 +4,7 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026-12-22 in ptsystems/pstfileformat-ng: fork: Cc and Bcc recipients.
  * Maintainer: Tal Aloni <tal@kmrom.com>
  * 
  * Modified 2026 in pstfileformat-ng (changes marked "fork:", see FORK-CHANGES.md).
@@ -137,24 +138,30 @@ namespace PSTFileFormat
                 RecipientsTable.AddRecipient(this.File, recipient);
             }
 
-            StringBuilder builder = new StringBuilder();
+            // fork: Cc and Bcc recipients have their own display lists
+            AppendDisplayNames(recipients, RecipientType.To, PropertyID.PidTagDisplayTo);
+            AppendDisplayNames(recipients, RecipientType.Cc, PropertyID.PidTagDisplayCc);
+            AppendDisplayNames(recipients, RecipientType.Bcc, PropertyID.PidTagDisplayBcc);
+        }
+
+        private void AppendDisplayNames(List<MessageRecipient> recipients, RecipientType recipientType, PropertyID propertyID)
+        {
+            List<string> names = new List<string>();
             foreach (MessageRecipient recipient in recipients)
             {
-                if (builder.Length != 0)
+                if (recipient.RecipientType == recipientType)
                 {
-                    builder.Append("; ");
+                    names.Add(recipient.DisplayName);
                 }
-                builder.Append(recipient.DisplayName);
+            }
+            if (names.Count == 0)
+            {
+                return;
             }
 
-            if (this.DisplayTo == null)
-            {
-                this.DisplayTo = builder.ToString();
-            }
-            else
-            {
-                this.DisplayTo += "; " + builder.ToString();
-            }
+            string existing = PC.GetStringProperty(propertyID);
+            string added = String.Join("; ", names);
+            PC.SetStringProperty(propertyID, String.IsNullOrEmpty(existing) ? added : existing + "; " + added);
         }
 
         public void AddAttachment(AttachmentObject attachment)

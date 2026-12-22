@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+// Modified 2026-12-22 in ptsystems/pstfileformat-ng: fork: Create() uses the Outlook 2010 writer mode, new overload to choose it.
 // fork: construct Unicode PST structures from MS-PST; no embedded PST template.
 using System;
 using System.Collections.Generic;
@@ -10,8 +11,14 @@ namespace PSTFileFormat
     public partial class PSTFile
     {
         /// <summary>Create a Unicode (wVer 23) PST without Outlook or a template.
-        /// The destination must not exist. Close the returned file with CloseFile().</summary>
+        /// The destination must not exist. Close the returned file with CloseFile().
+        /// The file is returned in Outlook 2010 mode.</summary>
         public static PSTFile Create(string path, string displayName = "Personal Folders")
+            => Create(path, displayName, WriterCompatibilityMode.Outlook2010RTM);
+
+        /// <param name="writerCompatibilityMode">Mode of the returned file. Current SCANPST versions report
+        /// small messages written in the Outlook 2003 modes as "row doesn't match sub-object".</param>
+        public static PSTFile Create(string path, string displayName, WriterCompatibilityMode writerCompatibilityMode)
         {
             if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A path is required.", nameof(path));
             if (displayName == null) throw new ArgumentNullException(nameof(displayName));
@@ -35,7 +42,7 @@ namespace PSTFileFormat
                 file.CloseFile();
                 file = null;
                 System.IO.File.Move(temporary, target); // never overwrite a competing creator
-                return new PSTFile(target);
+                return new PSTFile(target, FileAccess.ReadWrite, writerCompatibilityMode);
             }
             finally
             {

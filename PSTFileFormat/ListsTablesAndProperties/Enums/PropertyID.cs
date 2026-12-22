@@ -1,3 +1,4 @@
+// Modified 2026-12-22 in ptsystems/pstfileformat-ng: fork: PidTagDisplayBcc.
 
 namespace PSTFileFormat
 {
@@ -40,6 +41,7 @@ namespace PSTFileFormat
         PidTagSenderAddressType = 0x0C1E,         // String
         PidTagSenderEmailAddress = 0x0C1F,        // String
         PidTagDeleteAfterSubmit = 0x0E01,         // Boolean
+        PidTagDisplayBcc = 0x0E02,                // String
         PidTagDisplayCc = 0x0E03,                 // String
         PidTagDisplayTo = 0x0E04,                 // String
         PidTagMessageDeliveryTime = 0x0E06,       // DateTime

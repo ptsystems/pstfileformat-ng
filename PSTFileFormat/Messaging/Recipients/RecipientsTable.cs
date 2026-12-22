@@ -4,6 +4,7 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026-12-22 in ptsystems/pstfileformat-ng: fork: recipient type (To, Cc, Bcc).
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -29,15 +30,27 @@ namespace PSTFileFormat
                 RecipientFlags recipientFlags = (RecipientFlags)GetInt32Property(rowIndex, PropertyID.PidTagRecipientFlags);
                 result.IsOrganizer = ((recipientFlags & RecipientFlags.MeetingOrganizer) > 0);
             }
+            int? recipientType = GetInt32Property(rowIndex, PropertyID.PidTagRecipientType);
+            if (recipientType.HasValue && (recipientType.Value & 0x0F) != 0)
+            {
+                // fork: the high bits are flags
+                result.RecipientType = (RecipientType)(recipientType.Value & 0x0F);
+            }
             return result;
         }
 
         public void AddRecipient(PSTFile file, MessageRecipient recipient)
         {
-            AddRecipient(file, recipient.DisplayName, recipient.EmailAddress, recipient.IsOrganizer);
+            AddRecipient(file, recipient.DisplayName, recipient.EmailAddress, recipient.IsOrganizer, recipient.RecipientType);
         }
 
         public void AddRecipient(PSTFile file, string displayName, string emailAddress, bool isOrganizer)
+        {
+            AddRecipient(file, displayName, emailAddress, isOrganizer, RecipientType.To);
+        }
+
+        // fork: recipient type
+        public void AddRecipient(PSTFile file, string displayName, string emailAddress, bool isOrganizer, RecipientType recipientType)
         {
             // http://social.msdn.microsoft.com/Forums/en-US/os_binaryfile/thread/a5f9c653-40f5-4638-85d3-00c54607d984/
             // dwRowID must be > 0:
@@ -47,7 +60,7 @@ namespace PSTFileFormat
             SetStringProperty(rowIndex, PropertyID.PidTagAddressType, "SMTP");
             SetStringProperty(rowIndex, PropertyID.PidTagEmailAddress, emailAddress);
             SetBytesProperty(rowIndex, PropertyID.PidTagSearchKey, LittleEndianConverter.GetBytes(Guid.NewGuid()));
-            SetInt32Property(rowIndex, PropertyID.PidTagRecipientType, (int)RecipientType.To);
+            SetInt32Property(rowIndex, PropertyID.PidTagRecipientType, (int)recipientType);
             SetInt32Property(rowIndex, PropertyID.PidTagObjectType, (int)ObjectType.MailUser);
             SetInt32Property(rowIndex, PropertyID.PidTagDisplayType, 0);
 
