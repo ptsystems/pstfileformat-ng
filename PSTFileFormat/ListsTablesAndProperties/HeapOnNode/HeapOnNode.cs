@@ -6,6 +6,7 @@
  * 
  * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
  *
+ * Modified 2026-12-22 in ptsystems/pstfileformat-ng: fork: cached free space per heap block, heap size limit.
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -22,7 +23,11 @@ namespace PSTFileFormat
         private DataTree m_dataTree;
 
         private Dictionary<int, HeapOnNodeBlockData> m_buffer = new Dictionary<int,HeapOnNodeBlockData>();
-        private List<int> m_blocksToUpdate = new List<int>();
+        private HashSet<int> m_blocksToUpdate = new HashSet<int>(); // fork: was a list, searched for every update
+        // fork: usable bytes per block (UnknownFreeSpace = not calculated), so that finding room for
+        // an item does not have to add up the items of every block each time.
+        private const int UnknownFreeSpace = int.MinValue;
+        private List<int> m_freeSpace = new List<int>();
 
         public HeapOnNode(DataTree dataTree)
         {
@@ -46,10 +51,26 @@ namespace PSTFileFormat
         private void UpdateBuffer(int blockIndex, HeapOnNodeBlockData blockData)
         {
             m_buffer[blockIndex] = blockData;
-            if (!m_blocksToUpdate.Contains(blockIndex))
+            m_blocksToUpdate.Add(blockIndex);
+            if (blockIndex < m_freeSpace.Count)
             {
-                m_blocksToUpdate.Add(blockIndex);
+                m_freeSpace[blockIndex] = UnknownFreeSpace;
             }
+        }
+
+        // fork: a block that cannot take another item has no usable space, whatever its size
+        private int GetFreeSpace(int blockIndex)
+        {
+            while (m_freeSpace.Count <= blockIndex)
+            {
+                m_freeSpace.Add(UnknownFreeSpace);
+            }
+            if (m_freeSpace[blockIndex] == UnknownFreeSpace)
+            {
+                HeapOnNodeBlockData blockData = GetBlockData(blockIndex);
+                m_freeSpace[blockIndex] = blockData.HeapItems.Count < HeapID.MaximumHidIndex ? blockData.AvailableSpace : 0;
+            }
+            return m_freeSpace[blockIndex];
         }
 
         private HeapOnNodeBlockData GetBlockDataUnbuffered(int blockIndex)
@@ -112,13 +133,14 @@ namespace PSTFileFormat
             // We can use the Header / BitmapHeader to locate available space,
             // but the final authority is HNPAGEMAP located at the end of each block
             // Note: we are only required to maintain HNPAGEMAP
-            for (int blockIndex = 0; blockIndex < m_dataTree.DataBlockCount; blockIndex ++)
+            int blockCount = m_dataTree.DataBlockCount;
+            for (int blockIndex = 0; blockIndex < blockCount; blockIndex ++)
             {
-                HeapOnNodeBlockData blockData = GetBlockData(blockIndex);
                 // We need space for the item itself and for a place for it in the page map (2 bytes)
                 // We also have to make sure we do not allocate more items then can be represented by hidIndex
-                if (blockData.AvailableSpace > itemBytes.Length + 2 && blockData.HeapItems.Count < HeapID.MaximumHidIndex)
+                if (GetFreeSpace(blockIndex) > itemBytes.Length + 2)
                 {
+                    HeapOnNodeBlockData blockData = GetBlockData(blockIndex);
                     blockData.HeapItems.Add(itemBytes);
                     UpdateBuffer(blockIndex, blockData);
 
@@ -129,7 +151,12 @@ namespace PSTFileFormat
             }
 
             // no space found in existing blocks, we need to allocate new data block
-            int newBlockIndex = m_dataTree.DataBlockCount;
+            int newBlockIndex = blockCount;
+            if (newBlockIndex > ushort.MaxValue)
+            {
+                // fork: hidBlockIndex has 16 bits. A larger index would silently refer to another block.
+                throw new InvalidOperationException("The heap is full (65536 blocks).");
+            }
             HeapOnNodeBlockData newBlockData;
             if (newBlockIndex % 128 == 8)
             {

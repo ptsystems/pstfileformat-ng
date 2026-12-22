@@ -6,6 +6,7 @@
  * 
  * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
  *
+ * Modified 2026-12-22 in ptsystems/pstfileformat-ng: fork: constant-time lookup of pending pages.
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -27,7 +28,7 @@ namespace PSTFileFormat
 
         // The NDB is immutable, we allocate pages for both new pages and modified pages,
         // for modified pages, we unallocate the original pages (using m_pagesToFree).
-        private List<ulong> m_pagesToWrite = new List<ulong>();
+        private HashSet<ulong> m_pagesToWrite = new HashSet<ulong>(); // fork: was a list, searched for every cached page
         private List<ulong> m_offsetsToFree = new List<ulong>();
 
         public BufferedBTreePageStore(PSTFile file)
@@ -119,12 +120,10 @@ namespace PSTFileFormat
         public void SaveChanges()
         {
             List<BTreePage> pages = new List<BTreePage>();
-            foreach (BTreePage page in m_pageBuffer.Values)
+            // fork: go through the pending pages only, not through every cached page
+            foreach (ulong blockID in m_pagesToWrite)
             {
-                if (m_pagesToWrite.Contains(page.BlockID.Value))
-                {
-                    pages.Add(page);
-                }
+                pages.Add(m_pageBuffer[blockID]);
             }
             SortByCLevel(pages, false);
 

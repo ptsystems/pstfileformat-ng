@@ -4,6 +4,7 @@
  * the GNU Lesser Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
  * 
+ * Modified 2026-12-22 in ptsystems/pstfileformat-ng: fork: remember where the search for free space can start.
  * Maintainer: Tal Aloni <tal@kmrom.com>
  * 
  * Modified 2026 in pstfileformat-ng (changes marked "fork:", see FORK-CHANGES.md).
@@ -54,7 +55,10 @@ namespace PSTFileFormat
             List<bool> alignedFail = file.AMapAlignedFail;
             while (maxFree.Count < numberOfPages) { maxFree.Add(-1); alignedFail.Add(false); }
 
-            for(int index = 0; index < numberOfPages; index++)
+            // fork: every page before firstCandidate is known to have no room for this size
+            int slot = GetCandidateSlot(allocationLength, pageAligned);
+            int firstCandidate = file.AMapFirstCandidate[slot];
+            for(int index = firstCandidate; index < numberOfPages; index++)
             {
                 if (maxFree[index] >= 0 && maxFree[index] < allocationLength) continue;
                 if (pageAligned && alignedFail[index]) continue;
@@ -76,6 +80,7 @@ namespace PSTFileFormat
                 targetPageIndex = numberOfPages;
                 targetPage = GrowPST(file, targetPageIndex);
             }
+            file.AMapFirstCandidate[slot] = targetPageIndex;
 
             int targetPageStartOffset = targetPage.FindContiguousSpace(allocationLength, pageAligned);
             targetPage.AllocateSpace(targetPageStartOffset, allocationLength);
@@ -90,6 +95,14 @@ namespace PSTFileFormat
             //InvalidatePMap(file);
             //InvalidateDList(file);
             return AllocationMapPage.FirstPageOffset + (long)targetPageIndex * AllocationMapPage.MapppedLength + targetPageStartOffset;
+        }
+
+        // fork: one slot per number of 64-byte units, and one for page-aligned allocations
+        internal const int NumberOfCandidateSlots = MaxAllocationLength / 64 + 2;
+
+        private static int GetCandidateSlot(int allocationLength, bool pageAligned)
+        {
+            return pageAligned ? NumberOfCandidateSlots - 1 : (allocationLength + 63) / 64;
         }
 
         private static void UpdateFMap(PSTFile file, AllocationMapPage targetPage, int targetPageIndex)
@@ -226,6 +239,10 @@ namespace PSTFileFormat
             {
                 file.AMapMaxFree[pageIndex] = -1;
                 file.AMapAlignedFail[pageIndex] = false;
+            }
+            for (int slot = 0; slot < NumberOfCandidateSlots; slot++)   // fork: the page has room again
+            {
+                file.AMapFirstCandidate[slot] = Math.Min(file.AMapFirstCandidate[slot], pageIndex);
             }
             UpdateFMap(file, page, pageIndex);
 

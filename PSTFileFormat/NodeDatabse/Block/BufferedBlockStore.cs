@@ -6,6 +6,7 @@
  * 
  * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
  *
+ * Modified 2026-12-22 in ptsystems/pstfileformat-ng: fork: constant-time lookup of pending blocks, uncloned internal reads.
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -26,7 +27,7 @@ namespace PSTFileFormat
 
         // The NDB is immutable, we allocate blocks for both new blocks and modified blocks,
         // for modified blocks, we unallocate the original blocks (using m_blocksToFree).
-        private List<ulong> m_blocksToWrite = new List<ulong>();
+        private HashSet<ulong> m_blocksToWrite = new HashSet<ulong>(); // fork: was a list, searched for every update
         private List<ulong> m_blocksToFree = new List<ulong>();
 
         protected BufferedBlockStore(PSTFile file)
@@ -55,6 +56,18 @@ namespace PSTFileFormat
                 m_blockBuffer.Add(blockID, block);
                 return block.Clone();
             }
+        }
+
+        // fork: like GetBlock, but without the copy. The caller must not modify the result,
+        // unless it passes the block to UpdateBlock right away.
+        protected Block GetBlockWithoutCloning(BlockID blockID)
+        {
+            if (!m_blockBuffer.TryGetValue(blockID.Value, out Block block))
+            {
+                block = m_file.FindBlockByBlockID(blockID.Value) ?? throw new System.IO.InvalidDataException("Missing referenced block.");
+                m_blockBuffer.Add(blockID.Value, block);
+            }
+            return block;
         }
 
         // fork: sequential payload reads must not retain every block in the cache.

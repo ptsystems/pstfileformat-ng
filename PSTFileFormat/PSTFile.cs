@@ -6,6 +6,7 @@
  * 
  * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
  *
+ * Modified 2026-12-22 in ptsystems/pstfileformat-ng: fork: allocation search start per size.
  * Maintainer: Tal Aloni <tal@kmrom.com>
  * 
  * Modified 2026 in pstfileformat-ng (changes marked "fork:", see FORK-CHANGES.md).
@@ -35,6 +36,7 @@ namespace PSTFileFormat
         // fork: in-memory allocation index for AllocationHelper (largest free run per AMap page)
         internal List<int> AMapMaxFree = new List<int>();
         internal List<bool> AMapAlignedFail = new List<bool>();
+        internal int[] AMapFirstCandidate = new int[AllocationHelper.NumberOfCandidateSlots];
 
         public PSTFile(string path) : this(path, FileAccess.ReadWrite, WriterCompatibilityMode.Outlook2003RTM)
         { 

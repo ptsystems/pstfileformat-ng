@@ -6,6 +6,7 @@
  * 
  * Modified 2026 in pstfileformat-ng: fork: Unicode OST reading and recovery validation.
  *
+ * Modified 2026-12-22 in ptsystems/pstfileformat-ng: fork: keep XXBLOCK references current, Clear() removes all blocks, fewer block copies.
  * Maintainer: Tal Aloni <tal@kmrom.com>
  */
 using System;
@@ -55,7 +56,7 @@ namespace PSTFileFormat
                 int dataBlockIndexInXBlock = dataBlockIndex % XBlock.MaximumNumberOfDataBlocks;
 
                 XXBlock rootBlock = (XXBlock)m_rootBlock;
-                XBlock xBlock = (XBlock)GetBlock(rootBlock.rgbid[xBlockIndex]);
+                XBlock xBlock = (XBlock)GetBlockWithoutCloning(rootBlock.rgbid[xBlockIndex]);
                 BlockID blockID = xBlock.rgbid[dataBlockIndexInXBlock];
                 return IsBlockPendingWrite(blockID);
             }
@@ -68,7 +69,7 @@ namespace PSTFileFormat
             {
                 foreach (var id in xx.rgbid)
                 {
-                    var child = GetBlock(id) as XBlock ?? throw new InvalidDataException("XXBLOCK child is not an XBLOCK.");
+                    var child = GetBlockWithoutCloning(id) as XBlock ?? throw new InvalidDataException("XXBLOCK child is not an XBLOCK.");
                     if (dataBlockIndex < child.rgbid.Count)
                         return GetBlock(child.rgbid[dataBlockIndex]) as DataBlock ?? throw new InvalidDataException("XBLOCK child is not data.");
                     dataBlockIndex -= child.rgbid.Count;
@@ -114,7 +115,7 @@ namespace PSTFileFormat
                 XXBlock rootBlock = (XXBlock)m_rootBlock;
                 if (xBlockIndex < rootBlock.NumberOfXBlocks)
                 {
-                    XBlock xBlock = (XBlock)GetBlock(rootBlock.rgbid[xBlockIndex]);
+                    XBlock xBlock = (XBlock)GetBlockWithoutCloning(rootBlock.rgbid[xBlockIndex]);
                     if (dataBlockIndexInXBlock < xBlock.NumberOfDataBlocks)
                     {
                         BlockID blockID = xBlock.rgbid[dataBlockIndexInXBlock];
@@ -157,7 +158,7 @@ namespace PSTFileFormat
                 if (dataBlockIndex < rootBlock.rgbid.Count)
                 {
                     ulong currentBlockID = rootBlock.rgbid[dataBlockIndex].Value;
-                    int currentDataLength = ((DataBlock)GetBlock(currentBlockID)).Data.Length;
+                    int currentDataLength = ((DataBlock)GetBlockWithoutCloning(new BlockID(currentBlockID))).Data.Length;
 
                     DataBlock block = new DataBlock(m_bCryptMethod);
                     block.Data = blockData;
@@ -190,11 +191,11 @@ namespace PSTFileFormat
                 
                 if (xBlockIndex < rootBlock.NumberOfXBlocks)
                 {
-                    XBlock xBlock = (XBlock)GetBlock(rootBlock.rgbid[xBlockIndex]);
+                    XBlock xBlock = (XBlock)GetBlockWithoutCloning(rootBlock.rgbid[xBlockIndex]);
                     if (dataBlockIndexInXBlock < xBlock.NumberOfDataBlocks)
                     {
                         ulong currentBlockID = xBlock.rgbid[dataBlockIndexInXBlock].Value;
-                        int currentDataLength = ((DataBlock)GetBlock(currentBlockID)).Data.Length;
+                        int currentDataLength = ((DataBlock)GetBlockWithoutCloning(new BlockID(currentBlockID))).Data.Length;
 
                         DataBlock block = new DataBlock(m_bCryptMethod);
                         block.Data = blockData;
@@ -311,6 +312,8 @@ namespace PSTFileFormat
                     lastXBlock.rgbid.Add(block.BlockID);
                     lastXBlock.lcbTotal += (uint)blockData.Length;
                     UpdateBlock(lastXBlock);
+                    // fork: an XBlock that was already saved gets a new BlockID
+                    rootBlock.rgbid[rootBlock.NumberOfXBlocks - 1] = lastXBlock.BlockID;
 
                     rootBlock.lcbTotal += (uint)blockData.Length;
                     UpdateBlock(rootBlock);
@@ -381,6 +384,8 @@ namespace PSTFileFormat
                     uint xBlockTotalLength = (uint)(lastXBlock.lcbTotal - currentDataLength);
                     lastXBlock.lcbTotal = xBlockTotalLength;
                     UpdateBlock(lastXBlock);
+                    // fork: an XBlock that was already saved gets a new BlockID
+                    rootBlock.rgbid[rootBlock.NumberOfXBlocks - 1] = lastXBlock.BlockID;
 
                     uint totalLength = (uint)(rootBlock.lcbTotal - currentDataLength);
                     rootBlock.lcbTotal = totalLength;
@@ -419,7 +424,8 @@ namespace PSTFileFormat
             // A data block could have been modified (heap item was removed) and a block that was 
             // supposed to be zero-filled may have become non-zero filled.
             // We must make sure that all blocks that are pending write (except the last block) are zero filled
-            for(int blockIndex = 0; blockIndex < DataBlockCount - 1; blockIndex++)
+            int dataBlockCount = DataBlockCount;
+            for(int blockIndex = 0; blockIndex < dataBlockCount - 1; blockIndex++)
             {
                 if (IsDataBlockPendingWrite(blockIndex))
                 {
@@ -515,7 +521,8 @@ namespace PSTFileFormat
         public void Clear()
         {
             // delete extra blocks
-            for (int index = 0; index < DataBlockCount; index++)
+            // fork: DataBlockCount shrinks with every pass, counting up removed only half of the blocks
+            while (DataBlockCount > 0)
             {
                 DeleteLastDataBlock();
             }
@@ -550,7 +557,7 @@ namespace PSTFileFormat
                     XXBlock rootBlock = (XXBlock)m_rootBlock;
                     int count = 0;
                     foreach (var id in rootBlock.rgbid)
-                        count = checked(count + ((XBlock)GetBlock(id)).NumberOfDataBlocks);
+                        count = checked(count + ((XBlock)GetBlockWithoutCloning(id)).NumberOfDataBlocks);
                     return count;
                 }
             }
